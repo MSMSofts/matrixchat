@@ -2046,18 +2046,6 @@
     "verifyOtherDevice": "🔐 Спраўдзіць іншую прыладу",
     "changeTheCanonicalRoomAlias": "Змяніць публічны адрас чату",
     "wrongRecoveryKey": "Прабачце... гэта не выглядае як ключ аднаўлення.",
-    "restoreSessionBody": "Праграма спрабуе аднавіць вашу сесію з рэзервовай копіі. Калі ласка, паведаміце пра памылку распрацоўшчыкам па спасылцы {url}. Паведамленне памылкі: {error}",
-    "@restoreSessionBody": {
-        "type": "String",
-        "placeholders": {
-            "url": {
-                "type": "String"
-            },
-            "error": {
-                "type": "String"
-            }
-        }
-    },
     "longPressToRecordVoiceMessage": "Доўга цісніце, каб запісаць галасавое паведамленне.",
     "visibilityOfTheChatHistory": "Бачнасць гісторыі чату",
     "@visibilityOfTheChatHistory": {
@@ -2157,18 +2145,6 @@
     "searchMore": "Шукаць яшчэ...",
     "gallery": "Галерэя",
     "files": "Файлы",
-    "sessionLostBody": "Ваш сеанс страчаны. Калі ласка, паведаміце пра гэта распрацоўшчыкам: {url}. Паведамленне памылкі: {error}",
-    "@sessionLostBody": {
-        "type": "String",
-        "placeholders": {
-            "url": {
-                "type": "String"
-            },
-            "error": {
-                "type": "String"
-            }
-        }
-    },
     "sendReadReceipts": "Дасылаць адзнаку аб чытанні",
     "sendReadReceiptsDescription": "Іншыя карыстальнікі чатаў будуць бачыць, калі вы прачыталі паведамленні.",
     "formattedMessages": "Фармаціраваныя паведамленні",

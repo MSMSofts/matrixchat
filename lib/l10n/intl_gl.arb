@@ -1997,30 +1997,6 @@
     "databaseMigrationTitle": "Base de datos optimizada",
     "databaseMigrationBody": "Agarda, podería levarnos un pouco.",
     "initAppError": "Houbo un fallo ao iniciar a app",
-    "sessionLostBody": "Estragouse a túa sesión. Por favor informa deste fallo ás desenvolvedoras en {url}. A mensaxe do erro é: {error}",
-    "@sessionLostBody": {
-        "type": "String",
-        "placeholders": {
-            "url": {
-                "type": "String"
-            },
-            "error": {
-                "type": "String"
-            }
-        }
-    },
-    "restoreSessionBody": "A app vai intentar restablecer a sesión desde a copia de apoio. Por favor informa deste erro ás desenvolvedoras en {url}. A mensaxe do erro é: {error}",
-    "@restoreSessionBody": {
-        "type": "String",
-        "placeholders": {
-            "url": {
-                "type": "String"
-            },
-            "error": {
-                "type": "String"
-            }
-        }
-    },
     "sendReadReceipts": "Enviar confirmación de lectura",
     "sendReadReceiptsDescription": "Outras participantes na conversa poden ver cando liches unha mensaxe.",
     "formattedMessages": "Mensaxes con formato",

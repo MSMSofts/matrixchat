@@ -1986,18 +1986,6 @@
     "commandHint_sendraw": "Skicka rå json",
     "wrongRecoveryKey": "Tyvärr verkar detta inte vara den korrekta återställningsnyckeln.",
     "select": "Ange val",
-    "sessionLostBody": "Din session är förlorad. Vänligen rapportera detta fel till utvecklarna här: {url}. Felmeddelandet är: {error}",
-    "@sessionLostBody": {
-        "type": "String",
-        "placeholders": {
-            "url": {
-                "type": "String"
-            },
-            "error": {
-                "type": "String"
-            }
-        }
-    },
     "pleaseChooseAStrongPassword": "Vänligen välj ett starkt lösenord",
     "blockUsername": "Ignorera användarnamn",
     "addChatOrSubSpace": "Lägg till chatt eller underutrymme",
@@ -2005,18 +1993,6 @@
     "leaveEmptyToClearStatus": "Lämna tom för att ta bort din status.",
     "joinSpace": "Gå med i utrymme",
     "searchForUsers": "Sök efter @användare…",
-    "restoreSessionBody": "Appen försöker nu få tillbaks din session från backupen. Vänligen rapportera detta problem till utvecklarna här: {url}. Felmeddelandet är: {error}",
-    "@restoreSessionBody": {
-        "type": "String",
-        "placeholders": {
-            "url": {
-                "type": "String"
-            },
-            "error": {
-                "type": "String"
-            }
-        }
-    },
     "databaseMigrationTitle": "Databasen är optimerad",
     "searchChatsRooms": "Sök efter #chattar, @användare…",
     "databaseMigrationBody": "Var vänlig vänta. Detta kan ta en stund.",

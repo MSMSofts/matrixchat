@@ -1915,18 +1915,6 @@
     "databaseMigrationBody": "Vent litt. Dette kan ta et øyeblikk.",
     "wrongRecoveryKey": "Beklager ... dette ser ikke ut til å være riktig gjenopprettingsnøkkel.",
     "declineInvitation": "Avslå invitasjon",
-    "restoreSessionBody": "Appen prøver nå å gjenopprette økten din fra sikkerhetskopien. Rapporter denne feilen til utviklerne på {url}. Feilmeldingen er: {error}",
-    "@restoreSessionBody": {
-        "type": "String",
-        "placeholders": {
-            "url": {
-                "type": "String"
-            },
-            "error": {
-                "type": "String"
-            }
-        }
-    },
     "noMessagesYet": "Ingen meldinger enda",
     "notificationRuleMasterDescription": "Overstyrer alle andre regler og deaktiverer alle varsler.",
     "notificationRuleSuppressNotices": "Undertrykk automatiserte meldinger",
@@ -2313,18 +2301,6 @@
     "groupCanBeFoundViaSearch": "Gruppen kan finnes via søk",
     "commandHint_sendraw": "Send raw json",
     "replyInThread": "Svar i tråden",
-    "sessionLostBody": "Sesjonen din er tapt. Vennligst rapporter denne feilen til utviklerne på {url}. Feilmeldingen er: {error}",
-    "@sessionLostBody": {
-        "type": "String",
-        "placeholders": {
-            "url": {
-                "type": "String"
-            },
-            "error": {
-                "type": "String"
-            }
-        }
-    },
     "noticeChatBackupDeviceVerification": "Merk: Når du kobler alle enhetene dine til chat-sikkerhetskopien, blir de automatisk bekreftet.",
     "notificationRuleTombstone": "Gravstein",
     "answersWillBeVisibleWhenPollHasEnded": "Svarene vil være synlige når avstemningen er avsluttet",

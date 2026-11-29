@@ -2138,30 +2138,6 @@
     "searchMore": "Search more...",
     "gallery": "Gallery",
     "files": "Files",
-    "sessionLostBody": "Your session is lost. Please report this error to the developers at {url}. The error message is: {error}",
-    "@sessionLostBody": {
-        "type": "String",
-        "placeholders": {
-            "url": {
-                "type": "String"
-            },
-            "error": {
-                "type": "String"
-            }
-        }
-    },
-    "restoreSessionBody": "The app now tries to restore your session from the backup. Please report this error to the developers at {url}. The error message is: {error}",
-    "@restoreSessionBody": {
-        "type": "String",
-        "placeholders": {
-            "url": {
-                "type": "String"
-            },
-            "error": {
-                "type": "String"
-            }
-        }
-    },
     "sendReadReceipts": "Send read receipts",
     "sendTypingNotificationsDescription": "Other participants in a chat can see when you are typing a new message.",
     "sendReadReceiptsDescription": "Other participants in a chat can see when you have read a message.",

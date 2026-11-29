@@ -1979,30 +1979,6 @@
     "searchForUsers": "Поиск @пользователей...",
     "thisDevice": "Данное устройство:",
     "initAppError": "Произошла ошибка при запуске приложения",
-    "sessionLostBody": "Ваш сеанс утерян. Пожалуйста, сообщите об этой ошибке разработчикам по адресу {url}. Сообщение об ошибке: {error}",
-    "@sessionLostBody": {
-        "type": "String",
-        "placeholders": {
-            "url": {
-                "type": "String"
-            },
-            "error": {
-                "type": "String"
-            }
-        }
-    },
-    "restoreSessionBody": "Приложение пытается восстановить сеанс из резервной копии. Пожалуйста, сообщите об этой ошибке разработчикам по адресу {url}. Сообщение об ошибке: {error}",
-    "@restoreSessionBody": {
-        "type": "String",
-        "placeholders": {
-            "url": {
-                "type": "String"
-            },
-            "error": {
-                "type": "String"
-            }
-        }
-    },
     "addChatOrSubSpace": "Добавить чат или субпространство",
     "sendReadReceipts": "Отправка квитанций о прочтении",
     "verifyOtherUser": "🔐 Подтвердить другого пользователя",

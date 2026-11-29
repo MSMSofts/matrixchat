@@ -2017,18 +2017,6 @@
     "noMoreChatsFound": "Non sono state trovate altre chat...",
     "stickers": "Adesivi",
     "searchMore": "Cerca di più...",
-    "sessionLostBody": "La tua sessione è andata persa. Segnala questo errore agli sviluppatori all'indirizzo {url}. Il messaggio di errore è: {error}",
-    "@sessionLostBody": {
-        "type": "String",
-        "placeholders": {
-            "url": {
-                "type": "String"
-            },
-            "error": {
-                "type": "String"
-            }
-        }
-    },
     "formattedMessagesDescription": "Visualizza contenuti di messaggi complessi, come testo in grassetto, utilizzando il markdown.",
     "canceledKeyVerification": "{sender} ha annullato la verifica della chiave",
     "@canceledKeyVerification": {
@@ -2097,18 +2085,6 @@
     "gallery": "Galleria",
     "formattedMessages": "Messaggi formattati",
     "files": "File",
-    "restoreSessionBody": "L'app ora tenta di ripristinare la sessione dal backup. Segnala questo errore agli sviluppatori all'indirizzo {url}. Il messaggio di errore è: {error}",
-    "@restoreSessionBody": {
-        "type": "String",
-        "placeholders": {
-            "url": {
-                "type": "String"
-            },
-            "error": {
-                "type": "String"
-            }
-        }
-    },
     "acceptedKeyVerification": "{sender} ha accettato la verifica della chiave",
     "@acceptedKeyVerification": {
         "type": "String",

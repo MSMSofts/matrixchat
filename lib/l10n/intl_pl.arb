@@ -2027,18 +2027,6 @@
         }
     },
     "knock": "Zapukaj",
-    "restoreSessionBody": "Aplikacja spróbuje teraz odzyskać Twoją sesję z kopii zapasowej. Prosimy zgłosić ten błąd autorom aplikacji na {url}. Treść błędu to: {error}",
-    "@restoreSessionBody": {
-        "type": "String",
-        "placeholders": {
-            "url": {
-                "type": "String"
-            },
-            "error": {
-                "type": "String"
-            }
-        }
-    },
     "startedKeyVerification": "{sender} rozpoczął/-ęła weryfikację kluczy",
     "@startedKeyVerification": {
         "type": "String",
@@ -2163,18 +2151,6 @@
     "commandHint_sendraw": "Wyślij zwykły json",
     "databaseMigrationBody": "Proszę czekać. Może to potrwać chwilę.",
     "leaveEmptyToClearStatus": "Pozostaw puste, aby wyczyścić swój status.",
-    "sessionLostBody": "Twoja sesja została utracona. Prosimy zgłosić ten błąd autorom aplikacji na {url}. Treść błędu to: {error}",
-    "@sessionLostBody": {
-        "type": "String",
-        "placeholders": {
-            "url": {
-                "type": "String"
-            },
-            "error": {
-                "type": "String"
-            }
-        }
-    },
     "publicChatAddresses": "Adresy publicznych czatów",
     "createNewAddress": "Utwórz nowy adres",
     "completedKeyVerification": "{sender} zakończył/-a weryfikację kluczy",

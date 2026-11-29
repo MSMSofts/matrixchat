@@ -1894,17 +1894,6 @@
             }
         }
     },
-    "@sessionLostBody": {
-        "type": "String",
-        "placeholders": {
-            "url": {
-                "type": "String"
-            },
-            "error": {
-                "type": "String"
-            }
-        }
-    },
     "@thereAreCountUsersBlocked": {
         "type": "String",
         "count": {}
@@ -2005,17 +1994,6 @@
     "@commandHint_dm": {
         "type": "String",
         "description": "Usage hint for the command /dm"
-    },
-    "@restoreSessionBody": {
-        "type": "String",
-        "placeholders": {
-            "url": {
-                "type": "String"
-            },
-            "error": {
-                "type": "String"
-            }
-        }
     },
     "@youUnbannedUser": {
         "placeholders": {
