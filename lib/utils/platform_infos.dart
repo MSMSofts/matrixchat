@@ -97,7 +97,7 @@ abstract class PlatformInfos {
       applicationIcon: ClipRRect(
         borderRadius: BorderRadius.circular(64),
         child: Image.asset(
-          './assets/logo/mini/logo_mini.png',
+          'assets/branding/matrixchat-512.png',
           width: 64,
           height: 64,
         ),
