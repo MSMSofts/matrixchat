@@ -4,6 +4,18 @@ on:
     branches: [security-hardening]
     paths:
       - '.github/workflows/matrixchat-platform-candidates.yaml'
+      - 'lib/**'
+      - 'test/**'
+      - 'pubspec.yaml'
+      - 'pubspec.lock'
+      - '.fvmrc'
+      - 'android/**'
+      - 'ios/**'
+      - 'macos/**'
+      - 'linux/**'
+      - 'windows/**'
+      - 'web/**'
+      - 'assets/**'
       - 'docs/build-candidates.md'
       - 'windows/matrixchat-candidate.iss'
       - 'scripts/package-windows.ps1'
