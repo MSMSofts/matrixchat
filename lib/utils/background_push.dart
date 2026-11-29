@@ -222,8 +222,7 @@ class BackgroundPush {
     if (!client.isLogged()) return;
 
     final legacyPushers = pushers.where(
-      (pusher) =>
-          pusher.appId == thisAppId && pusher.pushkey == token,
+      (pusher) => pusher.appId == thisAppId && pusher.pushkey == token,
     );
     for (final pusher in legacyPushers) {
       try {

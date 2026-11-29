@@ -27,10 +27,7 @@ enum AppSettings<T> {
   showNoGoogle<bool>('chat.fluffy.show_no_google', false),
   unifiedPushRegistered<bool>('chat.fluffy.unifiedpush.registered', false),
   unifiedPushEndpoint<String>('chat.fluffy.unifiedpush.endpoint', ''),
-  pushNotificationsGatewayUrl<String>(
-    'pushNotificationsGatewayUrl',
-    '',
-  ),
+  pushNotificationsGatewayUrl<String>('pushNotificationsGatewayUrl', ''),
   pushNotificationsPusherFormat<String>(
     'pushNotificationsPusherFormat',
     'event_id_only',
@@ -70,11 +67,11 @@ enum AppSettings<T> {
   enableMatrixNativeOIDC<bool>('chat.fluffy.enable_matrix_native_oidc', true),
   presetHomeserver<String>('chat.fluffy.preset_homeserver', ''),
   welcomeText<String>('chat.fluffy.welcome_text', ''),
-  website<String>('chat.fluffy.website_url', 'https://github.com/MSMSofts/matrixchat'),
-  logoUrl<String>(
-    'chat.fluffy.logo_url',
-    '',
+  website<String>(
+    'chat.fluffy.website_url',
+    'https://github.com/MSMSofts/matrixchat',
   ),
+  logoUrl<String>('chat.fluffy.logo_url', ''),
   privacyPolicy<String>(
     'chat.fluffy.privacy_policy_url',
     'https://fluffychat.im/privacy',
