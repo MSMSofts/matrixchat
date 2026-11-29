@@ -7,6 +7,12 @@ on:
       - 'docs/build-candidates.md'
       - 'windows/matrixchat-candidate.iss'
       - 'scripts/package-windows.ps1'
+      - 'scripts/generate_matrixchat_icons.mjs'
+      - 'assets/branding/**'
+      - 'android/app/src/main/res/**'
+      - 'web/icons/matrixchat*'
+      - 'macos/Runner/Assets.xcassets/AppIcon.appiconset/**'
+      - 'ios/Runner/Assets.xcassets/AppIcon.appiconset/**'
   workflow_dispatch:
 
 permissions:

@@ -1,0 +1,10 @@
+<!-- SPDX-FileCopyrightText: 2026 MatrixChat contributors
+SPDX-License-Identifier: AGPL-3.0-or-later -->
+
+# MatrixChat visual identity
+
+Original geometric chat bubble and M mark. Navy #10243A, teal #42E4CE, ice white #F2F9FF. Canonical editable SVG: assets/branding/matrixchat.svg. Generate RGB PNG and multi-resolution ICO locally with node scripts/generate_matrixchat_icons.mjs. No remote assets or fonts.
+
+Android launcher uses separate vector/adaptive/monochrome assets; web PWA and favicon, Windows executable/installer and macOS asset catalog point to new files. Upstream artwork and its attribution are retained. The iOS icon catalog and in-app legacy art still need migration. Do not overwrite or relicense upstream assets. The release tag RC.2 points to the earlier pre-branding source; new branding requires a new candidate build and version.
+
+Visual choice is provisional until maintainer review. No claims of trademark clearance.
