@@ -1,0 +1,26 @@
+#!/usr/bin/env bash
+# SPDX-FileCopyrightText: 2026 MatrixChat contributors
+# SPDX-License-Identifier: AGPL-3.0-or-later
+set -euo pipefail
+mkdir -p integration-diagnostics
+# Diagnostics are limited to emulator state and process/crash summaries.
+# Do not upload unrestricted logcat, homeserver logs or test credentials.
+collect() {
+  local result=$?
+  trap - EXIT
+  timeout 15s adb devices -l > integration-diagnostics/devices.txt 2>&1 || true
+  timeout 15s adb shell getprop sys.boot_completed > integration-diagnostics/boot.txt 2>&1 || true
+  timeout 15s adb shell pidof im.fluffychat > integration-diagnostics/process.txt 2>&1 || true
+  printf '%s\n' "$result" > integration-diagnostics/exit-code.txt
+  exit "$result"
+}
+trap collect EXIT
+timeout 120s adb wait-for-device
+test "$(timeout 10s adb shell getprop sys.boot_completed | tr -d '\r')" = 1
+adb shell wm size 1080x1920
+adb shell wm density 420
+adb shell input keyevent 82
+# No stale emulator snapshots or reuse of prior application data.
+curl --fail --silent --show-error --max-time 10 http://127.0.0.1/_matrix/client/v3/login >/dev/null
+# Retain the real Flutter exit status. A timeout is a failure, never a pass.
+timeout --signal=TERM --kill-after=30s 35m flutter test integration_test/mobile_test.dart -d emulator-5554 --reporter expanded
