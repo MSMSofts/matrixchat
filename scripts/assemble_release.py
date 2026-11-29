@@ -132,7 +132,7 @@ def main():
         "- Source: `" + commit + "`",
         "- Embedded application version: `" + plan["app_version"] + "` (release label is independent).",
         "- Seven platform builds: passed. Security checks: passed.",
-        "- Full PR workflow: " + pr["conclusion"] + ". Visual regression review and integration testing remain outstanding.",
+        "- Full PR workflow: " + pr["conclusion"] + ". Review the linked workflow for individual test outcomes; independent device and interoperability testing remain outstanding.",
         "- Build and security run links: " + build["html_url"] + " ; " + security["html_url"],
         "", "## Downloads", "", "| Target | Package | Signing / limitations |", "| --- | --- | --- |",
     ]
