@@ -77,3 +77,6 @@ The previous GitHub Actions identity returned HTTP 403 even after 2FA was enable
 
 ## RC.2 candidate handoff
 RC.2 targets f4fac9a37234341a0d81a2fe110cac4a5605759d with seven successful platform builds (run 46095851930), including the independent Windows installer, and successful dedicated security checks (46095855587). PR run 46095855493 passed code checks, full Flutter tests and all debug builds; Android integration was cancelled and remains a gate. The candidate is not production approved. RC.1 is immutable and remains published as a prerelease. Do not enable automatic registration until the owner-protected credential is configured.
+
+## Stable readiness report
+The read-only `MatrixChat Stable Readiness` workflow records the exact source commit, completed platform/security/PR CI evidence, integration result and explicit remaining owner/device/audit gates. Its report never approves or publishes a release. Candidate artifacts are not production artifacts. Do not remove the production signing, independent review or real-device gates to obtain a green release. See `docs/device-verification.md` for the acceptance protocol.

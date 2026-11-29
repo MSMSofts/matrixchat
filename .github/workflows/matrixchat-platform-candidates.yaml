@@ -9,6 +9,8 @@ on:
       - 'scripts/package-windows.ps1'
       - 'scripts/generate_matrixchat_icons.mjs'
       - 'assets/branding/**'
+      - 'linux/CMakeLists.txt'
+      - 'linux/my_application.cc'
       - 'android/app/src/main/res/**'
       - 'web/icons/matrixchat*'
       - 'macos/Runner/Assets.xcassets/AppIcon.appiconset/**'
