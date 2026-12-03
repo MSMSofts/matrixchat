@@ -1491,7 +1491,6 @@
     "readUpToHere": "Чытаць тут",
     "jump": "Перайсці",
     "openLinkInBrowser": "Адкрыць спасылку ў браўзеры",
-    "reportErrorDescription": "😭 О не, штосьці пайшло не так. Калі жадаеце, можаце падаць справаздачу аб памылке распрауоўшчыкам.",
     "report": "паскардзіцца",
     "manageAccount": "Кіраванне ўліковым запісам",
     "noContactInformationProvided": "Сервер не мае ніякай вернай кантактнай інфармацыі",
@@ -2047,18 +2046,6 @@
     "verifyOtherDevice": "🔐 Спраўдзіць іншую прыладу",
     "changeTheCanonicalRoomAlias": "Змяніць публічны адрас чату",
     "wrongRecoveryKey": "Прабачце... гэта не выглядае як ключ аднаўлення.",
-    "restoreSessionBody": "Праграма спрабуе аднавіць вашу сесію з рэзервовай копіі. Калі ласка, паведаміце пра памылку распрацоўшчыкам па спасылцы {url}. Паведамленне памылкі: {error}",
-    "@restoreSessionBody": {
-        "type": "String",
-        "placeholders": {
-            "url": {
-                "type": "String"
-            },
-            "error": {
-                "type": "String"
-            }
-        }
-    },
     "longPressToRecordVoiceMessage": "Доўга цісніце, каб запісаць галасавое паведамленне.",
     "visibilityOfTheChatHistory": "Бачнасць гісторыі чату",
     "@visibilityOfTheChatHistory": {
@@ -2158,18 +2145,6 @@
     "searchMore": "Шукаць яшчэ...",
     "gallery": "Галерэя",
     "files": "Файлы",
-    "sessionLostBody": "Ваш сеанс страчаны. Калі ласка, паведаміце пра гэта распрацоўшчыкам: {url}. Паведамленне памылкі: {error}",
-    "@sessionLostBody": {
-        "type": "String",
-        "placeholders": {
-            "url": {
-                "type": "String"
-            },
-            "error": {
-                "type": "String"
-            }
-        }
-    },
     "sendReadReceipts": "Дасылаць адзнаку аб чытанні",
     "sendReadReceiptsDescription": "Іншыя карыстальнікі чатаў будуць бачыць, калі вы прачыталі паведамленні.",
     "formattedMessages": "Фармаціраваныя паведамленні",
@@ -2245,7 +2220,6 @@
             }
         }
     },
-    "noDatabaseEncryption": "Шыфраванне базы даных не падтрымліваецца гэтай платформай",
     "thereAreCountUsersBlocked": "На гэты момант, {count} карыстальнікаў заблакіравана.",
     "@thereAreCountUsersBlocked": {
         "type": "String",
@@ -2766,8 +2740,6 @@
     "doubleTapToReact": "Двайны націск для рэакцыі",
     "doubleTapToReactDescription": "Двайны націск на паведамленне, каб адрэагаваць замест выбару тэксту",
     "doubleTapReaction": "Рэакцыя пры двайным ціску",
-    "shareCrashReports": "Падзяліцца паведамленнем пра памылку",
-    "shareCrashReportsDescription": "Аўтаматычна дасылаць распрацоўшчыкам паведамленні пра памылкі?",
     "countActiveCallMembers": "{count} актыўных удзельнікаў выкліку",
     "@countActiveCallMembers": {
         "placeholders": {

@@ -10,6 +10,8 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - uses: webiny/action-conventional-commits@v1.4.2
+        with:
+          allowed-commit-types: feat,fix,docs,style,refactor,test,build,perf,ci,chore,revert,merge,wip,security
       - name: Check licenses
         uses: fsfe/reuse-action@v6
       - run: ./scripts/generate-locale-config.sh
@@ -68,6 +70,14 @@ jobs:
       - run: flutter pub get
       - run: dart run golden_screenshot:download_apple_fonts
       - run: flutter test
+      - name: Preserve visual regression evidence
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: golden-failure-evidence
+          path: test/screenshots/failures/
+          if-no-files-found: warn
+          retention-days: 14
 
   build_debug_apk:
     needs: [ code_tests ]
@@ -194,86 +204,119 @@ jobs:
 
   integration_test:
     runs-on: ubuntu-26.04
-    timeout-minutes: 60
+    timeout-minutes: 75
     needs: [ code_tests ]
     strategy:
       matrix:
         api-level: [34]
-    env:
-      ANDROID_USER_HOME: /home/runner/.android
-      ANDROID_EMULATOR_HOME: /home/runner/.android
-      ANDROID_AVD_HOME: /home/runner/.android/avd
-      AVD_CONFIG_PATH: "~/.android/avd/test.avd/config.ini"
     steps:
-      - uses: actions/checkout@v7
-      - uses: ./.github/actions/free_up_space
-      # https://github.blog/changelog/2023-02-23-hardware-accelerated-android-virtualization-on-actions-windows-and-linux-larger-hosted-runners/
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Preserve Android SDK and Java toolchains
+        run: df -h "$RUNNER_TEMP"
       - name: Enable KVM group perms
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
-      - name: AVD cache
-        uses: actions/cache@v6
-        id: avd-cache
-        with:
-          path: ~/.android/*
-          key: avd-${{ matrix.api-level }}-integration_docker
-      - name: create AVD and generate snapshot for caching
-        if: steps.avd-cache.outputs.cache-hit != 'true'
-        uses: reactivecircus/android-emulator-runner@d94c3fbe4fe6a29e4a5ba47c12fb47677c73656b
-        with:
-          api-level: ${{ matrix.api-level }}
-          target: google_apis
-          arch: x86_64
-          cores: 4
-          ndk: 28.2.13676358
-          force-avd-creation: false
-          disk-size: 4096M
-          ram-size: 4096M
-          sdcard-path-or-size: 4096M
-          emulator-options: -no-window -wipe-data -accel on -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
-          script: |
-            cat ${{ env.AVD_CONFIG_PATH }}
-
-            sed -i.bak 's/hw.lcd.density = .*/hw.lcd.density=420/' ${{ env.AVD_CONFIG_PATH }}
-            sed -i.bak 's/hw.lcd.height = .*/hw.lcd.height=1920/' ${{ env.AVD_CONFIG_PATH }}
-            sed -i.bak 's/hw.lcd.width = .*/hw.lcd.width=1080/' ${{ env.AVD_CONFIG_PATH }}
-
-            if ! grep -q "hw.lcd.density"  ${{ env.AVD_CONFIG_PATH }} && echo "hw.lcd.density = 420" >>  ${{ env.AVD_CONFIG_PATH }}; then :; fi
-            if ! grep -q "hw.lcd.height"  ${{ env.AVD_CONFIG_PATH }} && echo "hw.lcd.height = 1920" >>  ${{ env.AVD_CONFIG_PATH }}; then :; fi
-            if ! grep -q "hw.lcd.width"  ${{ env.AVD_CONFIG_PATH }} && echo "hw.lcd.width = 1080" >>  ${{ env.AVD_CONFIG_PATH }}; then :; fi
-
-            echo "Emulator settings (${{ env.AVD_CONFIG_PATH }})"
-            cat ${{ env.AVD_CONFIG_PATH }}
-            echo "Generated AVD snapshot for caching."
-      - uses: subosito/flutter-action@v2
+      - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2
         with:
           flutter-version-file: .fvmrc
           cache: true
-      - uses: dtolnay/rust-toolchain@stable
+      - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca
       - name: Cache Gradle
         uses: actions/cache@v6
         with:
           path: |
             ~/.gradle/caches
             ~/.gradle/wrapper
-          key: gradle-${{ runner.os }}-${{ hashFiles('**/*.gradle*', '**/gradle-wrapper.properties') }}
-          restore-keys: gradle-${{ runner.os }}-
-      - name: Prepare Homeserver
-        run: ./scripts/prepare_integration_test.sh
-      - name: Integration tests
-        id: integration_tests
-        uses: reactivecircus/android-emulator-runner@v2
+          key: gradle-integration-v2-${{ runner.os }}-${{ hashFiles('**/*.gradle*', '**/gradle-wrapper.properties') }}
+      - run: flutter pub get --enforce-lockfile
+      - name: Prepare isolated homeserver
+        run: timeout 300s ./scripts/prepare_integration_test.sh
+      - name: Integration tests with bounded runtime and diagnostics
+        shell: bash
+        env:
+          API_LEVEL: ${{ matrix.api-level }}
+        run: |
+          set -euo pipefail
+          mkdir -p integration-diagnostics
+          export ANDROID_USER_HOME="$RUNNER_TEMP/matrixchat-android"
+          export ANDROID_EMULATOR_HOME="$ANDROID_USER_HOME"
+          export ANDROID_AVD_HOME="$ANDROID_USER_HOME/avd"
+          mkdir -p "$ANDROID_AVD_HOME"
+          avd_name=matrixchat-ci
+          avd_path="$ANDROID_AVD_HOME/$avd_name.avd"
+          emulator_pid=
+          cleanup() {
+            result=$?
+            trap - EXIT
+            set +e
+            printf '%s\n' "$result" > integration-diagnostics/runner-exit-code.txt
+            timeout 15s adb devices -l > integration-diagnostics/runner-devices.txt 2>&1
+            if [[ -n "$emulator_pid" ]]; then
+              timeout 15s adb -s emulator-5554 emu kill >/dev/null 2>&1
+              kill "$emulator_pid" 2>/dev/null
+              wait "$emulator_pid" 2>/dev/null
+            fi
+            exit "$result"
+          }
+          trap cleanup EXIT
+          if [[ ! -r /dev/kvm || ! -w /dev/kvm ]]; then
+            echo "::error::KVM is not accessible"
+            exit 1
+          fi
+          sdk_root="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-/usr/local/lib/android/sdk}}"
+          test -d "$sdk_root"
+          export ANDROID_HOME="$sdk_root" ANDROID_SDK_ROOT="$sdk_root"
+          tools_bin="$sdk_root/cmdline-tools/latest/bin"
+          if [[ ! -f "$tools_bin/sdkmanager" || ! -f "$tools_bin/avdmanager" ]]; then
+            sdk_manager="$(find "$sdk_root/cmdline-tools" -maxdepth 3 -type f -name sdkmanager -print | sort -V | tail -n 1)"
+            if [[ -z "$sdk_manager" ]]; then
+              echo "::error::Android command-line tools not installed"
+              exit 1
+            fi
+            tools_bin="$(dirname "$sdk_manager")"
+          fi
+          test -f "$tools_bin/sdkmanager" && test -f "$tools_bin/avdmanager"
+          if [[ -z "${JAVA_HOME:-}" || ! -x "$JAVA_HOME/bin/java" ]]; then
+            java_bin="$(command -v java || true)"
+            if [[ -z "$java_bin" || ! -x "$java_bin" ]]; then
+              echo "::error::Java runtime not installed"
+              exit 1
+            fi
+            export JAVA_HOME="$(dirname "$(dirname "$(readlink -f "$java_bin")")")"
+          fi
+          export PATH="$JAVA_HOME/bin:$tools_bin:$sdk_root/platform-tools:$sdk_root/emulator:$PATH"
+          echo "SDK root: $sdk_root; command-line tools: $tools_bin; Java: $JAVA_HOME"
+          java -version
+          timeout 30s bash "$tools_bin/sdkmanager" --sdk_root="$sdk_root" --version
+          if [[ ! -w "$sdk_root" ]]; then
+            sudo chown -R "$(id -u):$(id -g)" "$sdk_root"
+          fi
+          image="system-images;android-$API_LEVEL;google_apis;x86_64"
+          timeout 600s bash "$tools_bin/sdkmanager" --sdk_root="$sdk_root" --install "platform-tools" "emulator" "$image" "ndk;28.2.13676358"
+          printf 'no\n' | timeout 120s bash "$tools_bin/avdmanager" create avd --force --name "$avd_name" --package "$image" --abi google_apis/x86_64 --path "$avd_path"
+          test -f "$avd_path/config.ini"
+          printf 'hw.cpu.ncore=4\nhw.ramSize=4096\ndisk.dataPartition.size=4096M\n' >> "$avd_path/config.ini"
+          emulator -avd "$avd_name" -port 5554 -no-snapshot -no-window -wipe-data -accel on -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none > "$RUNNER_TEMP/matrixchat-emulator.log" 2>&1 &
+          emulator_pid=$!
+          export ANDROID_SERIAL=emulator-5554
+          if ! timeout 600s bash -c 'until [[ "$(timeout 10s adb shell getprop sys.boot_completed 2>/dev/null | tr -d "\\r")" == 1 ]]; do sleep 5; done'; then
+            echo "Android emulator failed to boot"
+            tail -n 80 "$RUNNER_TEMP/matrixchat-emulator.log"
+            exit 1
+          fi
+          adb shell settings put global window_animation_scale 0
+          adb shell settings put global transition_animation_scale 0
+          adb shell settings put global animator_duration_scale 0
+          bash scripts/run_android_integration.sh
+      - name: Save diagnostic evidence
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
-          api-level: ${{ matrix.api-level }}
-          target: google_apis
-          arch: x86_64
-          cores: 16
-          ndk: 28.2.13676358
-          force-avd-creation: false
-          disk-size: 4096M
-          ram-size: 4096M
-          sdcard-path-or-size: 4096M
-          emulator-options: -no-snapshot-save -no-window -wipe-data -accel on -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
-          script: flutter test integration_test/mobile_test.dart
+          name: matrixchat-android-integration-diagnostics
+          path: integration-diagnostics/
+          if-no-files-found: warn
+          retention-days: 7

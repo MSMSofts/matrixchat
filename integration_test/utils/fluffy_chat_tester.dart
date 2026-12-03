@@ -73,7 +73,7 @@ extension type FluffyChatTester(WidgetTester tester) {
 
     _print('👆 Tapping on "$object"');
     await tester.tap(finder);
-    if (pumpAndSettle) await tester.pumpAndSettle();
+    if (pumpAndSettle) await tester.pumpAndSettle().timeout(const Duration(seconds: 35));
   }
 
   Future<void> goBack() => tapOn(find.byTooltip('Back'));
@@ -86,10 +86,10 @@ extension type FluffyChatTester(WidgetTester tester) {
   }) async {
     final finder = await _ensureVisible(object, index: index);
 
-    _print('⌨️ Enter "$text" into "$object"');
+    _print('⌨️ Enter text into "$object"');
     await tester.enterText(finder, text);
     FocusManager.instance.primaryFocus?.unfocus();
-    if (pumpAndSettle) await tester.pumpAndSettle();
+    if (pumpAndSettle) await tester.pumpAndSettle().timeout(const Duration(seconds: 35));
   }
 
   Future<void> scrollUntilVisible(
@@ -103,7 +103,7 @@ extension type FluffyChatTester(WidgetTester tester) {
       500.0,
       scrollable: scrollable?.toFinder() ?? find.byType(Scrollable).last,
     );
-    await tester.pumpAndSettle();
+    await tester.pumpAndSettle().timeout(const Duration(seconds: 35));
   }
 }
 

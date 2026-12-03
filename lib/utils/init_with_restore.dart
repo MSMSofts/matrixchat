@@ -4,14 +4,10 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import 'dart:convert';
-import 'dart:ui';
 
-import 'package:fluffychat/config/app_config.dart';
 import 'package:fluffychat/config/setting_keys.dart';
-import 'package:fluffychat/l10n/l10n.dart';
-import 'package:fluffychat/utils/client_manager.dart';
+import 'package:fluffychat/security/protected_storage.dart';
 import 'package:fluffychat/utils/platform_infos.dart';
-import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:matrix/matrix.dart';
 
 class SessionBackup {
@@ -52,14 +48,16 @@ class SessionBackup {
     if (deviceName != null) 'device_name': deviceName,
   };
 
+  String toJsonString() => jsonEncode(toJson());
+
   @override
-  String toString() => jsonEncode(toJson());
+  String toString() => 'SessionBackup(redacted)';
 }
 
 extension InitWithRestoreExtension on Client {
   static Future<void> deleteSessionBackup(String clientName) async {
     final storage = PlatformInfos.isMobile || PlatformInfos.isLinux
-        ? const FlutterSecureStorage()
+        ? ProtectedStorage.local
         : null;
     await storage?.delete(
       key: '${AppSettings.applicationName.value}_session_backup_$clientName',
@@ -70,85 +68,46 @@ extension InitWithRestoreExtension on Client {
     final storageKey =
         '${AppSettings.applicationName.value}_session_backup_$clientName';
     final storage = PlatformInfos.isMobile || PlatformInfos.isLinux
-        ? const FlutterSecureStorage()
+        ? ProtectedStorage.local
         : null;
 
+    // Never attempt implicit token/Olm restoration after an arbitrary
+    // initialization error. Preserve the existing database and backup.
+    await init(
+      onInitStateChanged: (state) {
+        if (state == InitState.migratingDatabase) onMigration?.call();
+      },
+      waitForFirstSync: false,
+      waitUntilLoadCompletedLoaded: false,
+    );
+    final accessToken = this.accessToken;
+    final homeserver = this.homeserver?.toString();
+    final deviceId = deviceID;
+    final userId = userID;
+    if (storage == null ||
+        !isLogged() ||
+        accessToken == null ||
+        homeserver == null ||
+        deviceId == null ||
+        userId == null) {
+      return;
+    }
+    // A backup write failure must not trigger a second initialization.
+    // The existing primary session stays available and is never deleted.
     try {
-      await init(
-        onInitStateChanged: (state) {
-          if (state == InitState.migratingDatabase) onMigration?.call();
-        },
-        waitForFirstSync: false,
-        waitUntilLoadCompletedLoaded: false,
+      await storage.write(
+        key: storageKey,
+        value: SessionBackup(
+          olmAccount: encryption?.pickledOlmAccount,
+          accessToken: accessToken,
+          deviceId: deviceId,
+          homeserver: homeserver,
+          deviceName: deviceName,
+          userId: userId,
+        ).toJsonString(),
       );
-      if (isLogged()) {
-        final accessToken = this.accessToken;
-        final homeserver = this.homeserver?.toString();
-        final deviceId = deviceID;
-        final userId = userID;
-        final hasBackup =
-            accessToken != null &&
-            homeserver != null &&
-            deviceId != null &&
-            userId != null;
-        assert(hasBackup);
-        if (hasBackup) {
-          Logs().v('Store session in backup');
-          storage?.write(
-            key: storageKey,
-            value: SessionBackup(
-              olmAccount: encryption?.pickledOlmAccount,
-              accessToken: accessToken,
-              deviceId: deviceId,
-              homeserver: homeserver,
-              deviceName: deviceName,
-              userId: userId,
-            ).toString(),
-          );
-        }
-      }
-    } catch (e, s) {
-      Logs().wtf('Client init failed!', e, s);
-      final l10n = await lookupL10n(PlatformDispatcher.instance.locale);
-      final sessionBackupString = await storage?.read(key: storageKey);
-      if (sessionBackupString == null) {
-        ClientManager.sendInitNotification(
-          l10n.initAppError,
-          l10n.sessionLostBody(AppConfig.newIssueUrl.toString(), e.toString()),
-        );
-        rethrow;
-      }
-
-      try {
-        final sessionBackup = SessionBackup.fromJsonString(sessionBackupString);
-        await init(
-          newToken: sessionBackup.accessToken,
-          newOlmAccount: sessionBackup.olmAccount,
-          newDeviceID: sessionBackup.deviceId,
-          newDeviceName: sessionBackup.deviceName,
-          newHomeserver: Uri.tryParse(sessionBackup.homeserver),
-          newUserID: sessionBackup.userId,
-          waitForFirstSync: false,
-          waitUntilLoadCompletedLoaded: false,
-          onInitStateChanged: (state) {
-            if (state == InitState.migratingDatabase) onMigration?.call();
-          },
-        );
-        ClientManager.sendInitNotification(
-          l10n.initAppError,
-          l10n.restoreSessionBody(
-            AppConfig.newIssueUrl.toString(),
-            e.toString(),
-          ),
-        );
-      } catch (e, s) {
-        Logs().wtf('Restore client failed!', e, s);
-        ClientManager.sendInitNotification(
-          l10n.initAppError,
-          l10n.sessionLostBody(AppConfig.newIssueUrl.toString(), e.toString()),
-        );
-        rethrow;
-      }
+    } catch (_) {
+      Logs().w('MatrixChat: session backup could not be saved.');
     }
   }
 }

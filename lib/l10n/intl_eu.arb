@@ -1863,7 +1863,6 @@
         }
     },
     "jumpToLastReadMessage": "Joan irakurritako azken mezura",
-    "reportErrorDescription": "😭 O ez! Zerbaitek huts egin du. Nahi izanez gero, eman garatzaileei errorearen berri.",
     "cuddleContent": "{senderName}(e)k samurki besarkatu zaitu",
     "@cuddleContent": {
         "type": "String",
@@ -1998,30 +1997,6 @@
     "searchForUsers": "Bilatu @erabiltzaileak…",
     "thisDevice": "Gailu hau:",
     "initAppError": "Errorea aplikazioa abiaraztean",
-    "sessionLostBody": "Zure saioa galdu da. Jakinarazi errorea garatzaileei {url} helbidean. Errorearen mezua ondorengoa da: {error}",
-    "@sessionLostBody": {
-        "type": "String",
-        "placeholders": {
-            "url": {
-                "type": "String"
-            },
-            "error": {
-                "type": "String"
-            }
-        }
-    },
-    "restoreSessionBody": "Aplikazioa babeskopia erabiliz saioa leheneratzen saiatuko da. Jakinarazi errorea garatzaileei {url} helbidean. Errorearen mezua ondorengoa da: {error}",
-    "@restoreSessionBody": {
-        "type": "String",
-        "placeholders": {
-            "url": {
-                "type": "String"
-            },
-            "error": {
-                "type": "String"
-            }
-        }
-    },
     "sendReadReceipts": "Bidali irakurri izanaren agiria",
     "formattedMessages": "Formatua duten mezuak",
     "verifyOtherDevice": "🔐 Egiaztatu beste gailu bat",
@@ -2102,7 +2077,6 @@
             }
         }
     },
-    "noDatabaseEncryption": "Plataforma honetan ezin da datu-basea zifratu",
     "usersMustKnock": "Erabiltzaileek baimena eskatu behar dute",
     "knock": "Eskatu baimena",
     "knocking": "Baimena eskatzen",

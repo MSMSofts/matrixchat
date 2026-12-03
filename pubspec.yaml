@@ -112,6 +112,7 @@ flutter:
   assets:
     - assets/
     - assets/logo/mini/
+    - assets/branding/
     - assets/sounds/
     - assets/vodozemac/0.10.0/
 

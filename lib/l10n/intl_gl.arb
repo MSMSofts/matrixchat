@@ -1885,7 +1885,6 @@
     "openLinkInBrowser": "Abrir ligazón no navegador",
     "jump": "Ir alá",
     "report": "informar",
-    "reportErrorDescription": "😭 Vaia! Algo fallou. Se queres, podes informar do problema ás persoas desenvolvedoras.",
     "notAnImage": "Non é un ficheiro de imaxe.",
     "importNow": "Importar agora",
     "importEmojis": "Importar Emojis",
@@ -1998,30 +1997,6 @@
     "databaseMigrationTitle": "Base de datos optimizada",
     "databaseMigrationBody": "Agarda, podería levarnos un pouco.",
     "initAppError": "Houbo un fallo ao iniciar a app",
-    "sessionLostBody": "Estragouse a túa sesión. Por favor informa deste fallo ás desenvolvedoras en {url}. A mensaxe do erro é: {error}",
-    "@sessionLostBody": {
-        "type": "String",
-        "placeholders": {
-            "url": {
-                "type": "String"
-            },
-            "error": {
-                "type": "String"
-            }
-        }
-    },
-    "restoreSessionBody": "A app vai intentar restablecer a sesión desde a copia de apoio. Por favor informa deste erro ás desenvolvedoras en {url}. A mensaxe do erro é: {error}",
-    "@restoreSessionBody": {
-        "type": "String",
-        "placeholders": {
-            "url": {
-                "type": "String"
-            },
-            "error": {
-                "type": "String"
-            }
-        }
-    },
     "sendReadReceipts": "Enviar confirmación de lectura",
     "sendReadReceiptsDescription": "Outras participantes na conversa poden ver cando liches unha mensaxe.",
     "formattedMessages": "Mensaxes con formato",
@@ -2102,7 +2077,6 @@
             }
         }
     },
-    "noDatabaseEncryption": "Nesta plataforma non temos soporte para cifrar a base de datos",
     "accessAndVisibility": "Acceso e Visibilidade",
     "accessAndVisibilityDescription": "Quen pode unirse a esta charla e de que xeito e como poden atopala.",
     "customEmojisAndStickers": "Emojis personais e adhesivos",
@@ -2766,8 +2740,6 @@
         }
     },
     "compressingVideo": "Comprimindo o vídeo…",
-    "shareCrashReports": "Compartir informe dos fallos",
-    "shareCrashReportsDescription": "Compartir automaticamente coas desenvolvedoras os informes dos fallos?",
     "countActiveCallMembers": "{count} participantes na chamada activa",
     "@countActiveCallMembers": {
         "placeholders": {

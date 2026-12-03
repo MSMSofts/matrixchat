@@ -1952,18 +1952,6 @@
     "searchForUsers": "搜尋 @users...",
     "inviteGroupChat": "📨 邀請群組聊天室",
     "knocking": "敲門",
-    "sessionLostBody": "您的會話已丟失。請將此錯誤報告給開發人員，網址為 {url}。錯誤訊息為：{error}",
-    "@sessionLostBody": {
-        "type": "String",
-        "placeholders": {
-            "url": {
-                "type": "String"
-            },
-            "error": {
-                "type": "String"
-            }
-        }
-    },
     "swipeRightToLeftToReply": "向右滑至左以回覆",
     "hideRedactedMessagesBody": "如果有人收回一條訊息，該訊息將不再在聊天室中顯示。",
     "link": "網址",
@@ -2025,7 +2013,6 @@
     },
     "jumpToLastReadMessage": "跳至最後讀取的訊息",
     "openLinkInBrowser": "在瀏覽器中開啟連結",
-    "reportErrorDescription": "😭 哦不。出了些問題。如果您願意，可以將此錯誤報告給開發者。",
     "readUpToHere": "讀到這裡",
     "report": "報告",
     "pleaseEnterANumber": "請輸入大於 0 的數字",
@@ -2054,18 +2041,6 @@
     },
     "incomingMessages": "收到的訊息",
     "databaseMigrationTitle": "資料庫已最佳化",
-    "restoreSessionBody": "應用程式現在嘗試從備份中恢復您的會話。請將此錯誤報告給開發人員，網址為 {url}。錯誤訊息為：{error}",
-    "@restoreSessionBody": {
-        "type": "String",
-        "placeholders": {
-            "url": {
-                "type": "String"
-            },
-            "error": {
-                "type": "String"
-            }
-        }
-    },
     "stickers": "貼圖",
     "joinSpace": "加入空間",
     "noMoreChatsFound": "沒有更多聊天室了...",
@@ -2117,7 +2092,6 @@
         "space": {}
     },
     "markAsUnread": "標示為未讀",
-    "noDatabaseEncryption": "此平台不支援資料庫加密",
     "openGallery": "開啟畫廊",
     "markAsRead": "標示為已讀",
     "reportUser": "舉報使用者",

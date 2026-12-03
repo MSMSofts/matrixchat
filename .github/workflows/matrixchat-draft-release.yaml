@@ -1,0 +1,135 @@
+name: MatrixChat Draft Release
+on:
+  push:
+    branches: [security-hardening]
+    paths:
+      - 'release/candidate.json'
+      - 'scripts/assemble_release.py'
+      - 'scripts/register_release.py'
+      - 'scripts/release_scope.py'
+      - 'scripts/test_release_scope.py'
+      - '.github/workflows/matrixchat-draft-release.yaml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: matrixchat-draft-release
+  cancel-in-progress: false
+
+jobs:
+  assemble:
+    if: github.repository == 'MSMSofts/matrixchat' && github.ref == 'refs/heads/security-hardening'
+    runs-on: ubuntu-latest
+    timeout-minutes: 100
+    outputs:
+      publish: ${{ steps.release_gate.outputs.publish }}
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Fetch evidence and exact artifacts
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p evidence incoming
+          build=$(jq -er '.build_run | numbers' release/candidate.json)
+          security=$(jq -er '.security_run | numbers' release/candidate.json)
+          pr=$(jq -er '.pull_request_run | numbers' release/candidate.json)
+          sha=$(jq -er '.source_commit | strings' release/candidate.json)
+          [[ "$sha" =~ ^[0-9a-f]{40}$ ]]
+          # Wait for the explicitly selected runs; never substitute an older build.
+          for attempt in $(seq 1 150); do
+            gh api "repos/$GITHUB_REPOSITORY/actions/runs/$build" > evidence/build.json
+            gh api "repos/$GITHUB_REPOSITORY/actions/runs/$security" > evidence/security.json
+            gh api "repos/$GITHUB_REPOSITORY/actions/runs/$pr" > evidence/pr.json
+            jq -e --arg sha "$sha" '.head_sha == $sha and .head_repository.full_name == "MSMSofts/matrixchat"' evidence/build.json evidence/security.json evidence/pr.json >/dev/null
+            if jq -e -s 'all(.[]; .status == "completed")' evidence/build.json evidence/security.json evidence/pr.json >/dev/null; then
+              break
+            fi
+            if [ "$attempt" -eq 150 ]; then
+              echo "::error::Selected release verification runs did not complete"
+              exit 1
+            fi
+            sleep 30
+          done
+          gh api -H "Accept: application/vnd.github.raw+json" "repos/$GITHUB_REPOSITORY/contents/LICENSE?ref=$sha" > evidence/LICENSE
+          scope=$(jq -er '.platform_scope // "all"' release/candidate.json)
+          if [[ "$scope" == without-ios ]]; then
+            gh api "repos/$GITHUB_REPOSITORY/actions/runs/$build/jobs?per_page=100&filter=latest" > evidence/build-jobs.json
+            gh api "repos/$GITHUB_REPOSITORY/actions/runs/$pr/jobs?per_page=100&filter=latest" > evidence/pr-jobs.json
+            for target in android windows-x64 linux-x64 linux-arm64 macos web; do
+              gh run download "$build" --repo "$GITHUB_REPOSITORY" --name "matrixchat-$target-$sha" --dir "incoming/matrixchat-$target-$sha"
+            done
+          elif [[ "$scope" == all ]]; then
+            gh run download "$build" --repo "$GITHUB_REPOSITORY" --pattern "matrixchat-*-$sha" --dir incoming
+          else
+            exit 1
+          fi
+          gh run download "$security" --repo "$GITHUB_REPOSITORY" --name dart-dependency-inventory --dir evidence/sbom
+      - name: Validate artifact contents and assemble versioned release
+        run: |
+          python3 -m unittest discover -s scripts -p test_release_scope.py
+          python3 scripts/assemble_release.py release/candidate.json evidence incoming release-dist
+          python3 scripts/register_release.py release-dist
+      - name: Check public release authorization and scoped CI result
+        id: release_gate
+        shell: bash
+        run: |
+          set -euo pipefail
+          if jq -e '.publish_prerelease == true' release/candidate.json >/dev/null; then
+            # The assembler and verifier already enforce exact required jobs.
+            # Only the explicit six-platform plan may defer unassigned Apple jobs.
+            jq -e '.pull_request_result == "success" or (.platform_scope == "without-ios" and .deferred_platforms == ["ios-device"] and (.scoped_job_results | type == "object"))' release-dist/RELEASE.json >/dev/null || {
+              echo "::error::Required release verification did not pass"
+              exit 1
+            }
+            echo "publish=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "publish=false" >> "$GITHUB_OUTPUT"
+          fi
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: matrixchat-verified-release-payload
+          path: release-dist/
+          if-no-files-found: error
+          retention-days: 14
+
+  draft:
+    needs: assemble
+    # Owner explicitly changed Actions permissions and authorized RC.2 publication.
+    # Keep environment protections and use a job-scoped, ephemeral Actions token.
+    # A new permission denial is a hard failure; no alternate-token fallback.
+    if: github.repository == 'MSMSofts/matrixchat' && github.ref == 'refs/heads/security-hardening' && (needs.assemble.outputs.publish == 'true' || vars.MATRIXCHAT_ENABLE_DRAFT_RELEASE == 'true')
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment: matrixchat-release-registration
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131
+        with:
+          name: matrixchat-verified-release-payload
+          path: release-dist/
+      - name: Register verified candidate and optionally publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+          AUTO_RELEASE: ${{ needs.assemble.outputs.publish }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          : "${GH_TOKEN:?GitHub Actions token unavailable}"
+          if [[ "$AUTO_RELEASE" == true ]]; then
+            python3 scripts/register_release.py release-dist --publish-prerelease
+          else
+            python3 scripts/register_release.py release-dist --create-draft
+          fi

@@ -1292,17 +1292,6 @@
             }
         }
     },
-    "@sessionLostBody": {
-        "type": "String",
-        "placeholders": {
-            "url": {
-                "type": "String"
-            },
-            "error": {
-                "type": "String"
-            }
-        }
-    },
     "@commandHint_leave": {
         "type": "String",
         "description": "Usage hint for the command /leave"
@@ -1664,17 +1653,6 @@
     "@reject": {
         "type": "String",
         "placeholders": {}
-    },
-    "@restoreSessionBody": {
-        "type": "String",
-        "placeholders": {
-            "url": {
-                "type": "String"
-            },
-            "error": {
-                "type": "String"
-            }
-        }
     },
     "@editBlockedServers": {
         "type": "String",

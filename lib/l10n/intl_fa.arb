@@ -1884,7 +1884,6 @@
     "jump": "پرش",
     "report": "گزارش",
     "openLinkInBrowser": "بازکردن پیوند در مرورگر",
-    "reportErrorDescription": "اوه نه. اشتباهی رخ داد. اگر تمایل دارید، می‌توانید این اشکال را با توسعه‌دهندگان گزارش دهید.",
     "notAnImage": "یک فایل تصویری نیست.",
     "importNow": "اکنون وارد کنید",
     "importEmojis": "وارد کردن شکلک‌ها",
@@ -2076,30 +2075,6 @@
     "searchMore": "جستجوی بیشتر...",
     "gallery": "نگارخانه",
     "files": "پرونده‌ها",
-    "sessionLostBody": "نشست شما گم شده است. لطفاً این خطا را به توسعه‌دهندگان در {url} گزارش دهید. پیام خطا: {error}",
-    "@sessionLostBody": {
-        "type": "String",
-        "placeholders": {
-            "url": {
-                "type": "String"
-            },
-            "error": {
-                "type": "String"
-            }
-        }
-    },
-    "restoreSessionBody": "برنامه اکنون سعی میکند نشست شما را از پشتیبان بازیابی کند. لطفاً این خطا را به توسعه‌دهندگان در {url} گزارش دهید. پیام خطا: {error}",
-    "@restoreSessionBody": {
-        "type": "String",
-        "placeholders": {
-            "url": {
-                "type": "String"
-            },
-            "error": {
-                "type": "String"
-            }
-        }
-    },
     "sendReadReceipts": "فرستادن رسیدهای خواندن",
     "sendTypingNotificationsDescription": "دیگر شرکت‌کنندگان در چت میتوانند ببینند که شما در حال تایپ پیام جدید هستید.",
     "sendReadReceiptsDescription": "دیگر شرکت‌کنندگان در چت میتوانند ببینند که شما پیام را خوانده‌اید.",
@@ -2180,7 +2155,6 @@
             }
         }
     },
-    "noDatabaseEncryption": "رمزنگاری پایگاه داده در این سکو پشتیبانی نمیشود",
     "thereAreCountUsersBlocked": "اکنون {count} کاربر مسدود شده‌اند.",
     "@thereAreCountUsersBlocked": {
         "type": "String",

@@ -11,9 +11,7 @@ import '../data/environment_constants.dart';
 import '../utils/fluffy_chat_tester.dart';
 import 'auth_flows.dart';
 
-Future<void> loginAndChatBackup(WidgetTester widgetTester) => widgetTester
-    .startFluffyChatTest()
-    .then((tester) => tester._loginAndChatBackup());
+Future<void> loginAndChatBackup(WidgetTester widgetTester) => FluffyChatTester(widgetTester)._loginAndChatBackup();
 
 extension on FluffyChatTester {
   Future<void> _loginAndChatBackup() async {

@@ -1525,7 +1525,6 @@
     "readUpToHere": "Ɣeṛ dagi",
     "jump": "Neggez",
     "openLinkInBrowser": "Ldi aseɣwen deg yiminig",
-    "reportErrorDescription": "😭 Uhu. Yella kra n wugur ay yellan. Ma tebɣiḍ, tzemreḍ ad tazneḍ aneqqis-a i yineflayen.",
     "report": "aneqqis",
     "setColorTheme": "Sbadu asentel n yini:",
     "invite": "Snubget",
@@ -2183,17 +2182,6 @@
             }
         }
     },
-    "@sessionLostBody": {
-        "type": "String",
-        "placeholders": {
-            "url": {
-                "type": "String"
-            },
-            "error": {
-                "type": "String"
-            }
-        }
-    },
     "@thereAreCountUsersBlocked": {
         "type": "String",
         "count": {}
@@ -2275,17 +2263,6 @@
         "type": "String",
         "placeholders": {
             "sender": {
-                "type": "String"
-            }
-        }
-    },
-    "@restoreSessionBody": {
-        "type": "String",
-        "placeholders": {
-            "url": {
-                "type": "String"
-            },
-            "error": {
                 "type": "String"
             }
         }

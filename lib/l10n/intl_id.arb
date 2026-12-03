@@ -1884,7 +1884,6 @@
     "jump": "Lompat",
     "openLinkInBrowser": "Buka tautan dalam peramban",
     "report": "laporkan",
-    "reportErrorDescription": "😭 Aduh. Ada yang salah. Jika kamu mau, kamu bisa melaporkan kutu ini kepada para pengembang.",
     "notAnImage": "Bukan berkas gambar.",
     "importNow": "Impor sekarang",
     "importFromZipFile": "Impor dari berkas .zip",
@@ -2032,30 +2031,6 @@
     "sendReadReceipts": "Kirim laporan dibaca",
     "formattedMessages": "Pesan yang diformat",
     "verifyOtherUser": "🔐 Verifikasi pengguna lain",
-    "sessionLostBody": "Sesimu hilang. Silakan laporkan kesalahan ini kepada pengembang di {url}. Pesan kesalahannya adalah: {error}",
-    "@sessionLostBody": {
-        "type": "String",
-        "placeholders": {
-            "url": {
-                "type": "String"
-            },
-            "error": {
-                "type": "String"
-            }
-        }
-    },
-    "restoreSessionBody": "Aplikasi sekarang mencoba memulihkan sesimu dari cadangan. Silakan laporkan kesalahan ini kepada pengembang di {url}. Pesan kesalahannya adalah: {error}",
-    "@restoreSessionBody": {
-        "type": "String",
-        "placeholders": {
-            "url": {
-                "type": "String"
-            },
-            "error": {
-                "type": "String"
-            }
-        }
-    },
     "publicSpaces": "Space publik",
     "commandHint_sendraw": "Kirim JSON mentah",
     "sendReadReceiptsDescription": "Anggota lain dalam percakapan dapat melihat ketika kamu membaca sebuah pesan.",
@@ -2101,7 +2076,6 @@
             }
         }
     },
-    "noDatabaseEncryption": "Enkripsi basis data tidak didukung di platform ini",
     "customEmojisAndStickersBody": "Tambakan atau bagikan emoji atau stiker kustom yang dapat digunakan dalam obrolan apa pun.",
     "hideRedactedMessages": "Sembunyikan pesan yang dihapus",
     "appLockDescription": "Kunci aplikasi ketika tidak digunakan dengan kode PIN",
@@ -2765,8 +2739,6 @@
         }
     },
     "compressingVideo": "Mengompresi video...",
-    "shareCrashReports": "Bagikan laporan kerusakan",
-    "shareCrashReportsDescription": "Otomatis membagikan laporan kerusakan kepada pengembang?",
     "countActiveCallMembers": "{count} anggota panggilan aktif",
     "@countActiveCallMembers": {
         "placeholders": {

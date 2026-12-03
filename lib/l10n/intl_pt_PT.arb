@@ -1400,7 +1400,6 @@
             }
         }
     },
-    "reportErrorDescription": "😭 Oh não. Ocorreu um problema. Se quiser, pode comunicar este erro aos desenvolvedores.",
     "@youAreNoLongerParticipatingInThisChat": {
         "type": "String",
         "placeholders": {}
@@ -1875,17 +1874,6 @@
             }
         }
     },
-    "@sessionLostBody": {
-        "type": "String",
-        "placeholders": {
-            "url": {
-                "type": "String"
-            },
-            "error": {
-                "type": "String"
-            }
-        }
-    },
     "@thereAreCountUsersBlocked": {
         "type": "String",
         "count": {}
@@ -2067,17 +2055,6 @@
     "commandHint_roomupgrade": "Atualizar esta sala para a versão dada da sala",
     "commandHint_hug": "Enviar um abraço",
     "replace": "Subsituir",
-    "@restoreSessionBody": {
-        "type": "String",
-        "placeholders": {
-            "url": {
-                "type": "String"
-            },
-            "error": {
-                "type": "String"
-            }
-        }
-    },
     "youUnbannedUser": "Levantou o ban a {user}",
     "@youUnbannedUser": {
         "placeholders": {

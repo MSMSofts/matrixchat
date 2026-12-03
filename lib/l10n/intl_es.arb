@@ -2119,18 +2119,6 @@
     "gallery": "Galería",
     "files": "Archivos",
     "initAppError": "Hubo un error al arrancar la app",
-    "sessionLostBody": "Se perdió tu sesión. Por favor, informa de este error a los desarrolladores en {url}. El mensaje de error es: {error}",
-    "@sessionLostBody": {
-        "type": "String",
-        "placeholders": {
-            "url": {
-                "type": "String"
-            },
-            "error": {
-                "type": "String"
-            }
-        }
-    },
     "unreadChatsInApp": "{appname}: {unread} chats no leídos",
     "@unreadChatsInApp": {
         "type": "String",
@@ -2195,18 +2183,6 @@
     "joinSpace": "Unirse al espacio",
     "wrongRecoveryKey": "Lo siento... esta no parece ser la clave de recuperación correcta.",
     "leaveEmptyToClearStatus": "Deja vacío para limpiar tu estado.",
-    "restoreSessionBody": "La app ahora trata de recuperar tu sesión de la copia de seguridad. Por favor, informa de este error a los desarrolladores en {url}. El mensaje de error es: {error}",
-    "@restoreSessionBody": {
-        "type": "String",
-        "placeholders": {
-            "url": {
-                "type": "String"
-            },
-            "error": {
-                "type": "String"
-            }
-        }
-    },
     "sendReadReceipts": "Mandar recibos de lectura",
     "sendTypingNotificationsDescription": "Otros participantes en un chat pueden ver cuándo estás escribiendo un mensaje.",
     "sendReadReceiptsDescription": "Otros participantes en un chat pueden ver cuándo has leído un mensaje.",
@@ -2222,7 +2198,6 @@
         }
     },
     "commandHint_unignore": "No ignorar la ID de matrix dada",
-    "noDatabaseEncryption": "En esta plataforma no hay cifrado de base de datos",
     "startedKeyVerification": "{sender} ha comenzado verificación de clave",
     "@startedKeyVerification": {
         "type": "String",
@@ -2301,7 +2276,6 @@
             }
         }
     },
-    "reportErrorDescription": "😭 Oh, no. Algo ha salido mal. Si quieres, puedes informar de este fallo a los desarrolladores.",
     "hasKnocked": "🚪 {user} ha avisado",
     "@hasKnocked": {
         "placeholders": {

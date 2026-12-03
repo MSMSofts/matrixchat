@@ -14,6 +14,7 @@ import 'dart:ui';
 //<GOOGLE_SERVICES>import 'package:fcm_shared_isolate/fcm_shared_isolate.dart';
 import 'package:fluffychat/l10n/l10n.dart';
 import 'package:fluffychat/main.dart';
+import 'package:fluffychat/security/service_endpoint_policy.dart';
 import 'package:fluffychat/utils/notification_background_handler.dart';
 import 'package:fluffychat/utils/push_helper.dart';
 import 'package:fluffychat/widgets/fluffy_chat_app.dart';
@@ -161,6 +162,12 @@ class BackgroundPush {
     String? gatewayUrl,
     String? token,
   }) async {
+    if (token == null ||
+        token.isEmpty ||
+        !ServiceEndpointPolicy.permitsPushGateway(gatewayUrl)) {
+      Logs().w('[Push] No authorized HTTPS gateway configured.');
+      return;
+    }
     if (PlatformInfos.isIOS) {
       //<GOOGLE_SERVICES>await firebase.requestPermission();
     }
@@ -187,7 +194,7 @@ class BackgroundPush {
       deviceAppId = deviceAppId.substring(0, 64);
     }
     final thisAppId = deviceAppId;
-    if (gatewayUrl == null || token == null) {
+    if (gatewayUrl == null) {
       Logs().w('[Push] Missing required push credentials');
       return;
     }
@@ -215,11 +222,7 @@ class BackgroundPush {
     if (!client.isLogged()) return;
 
     final legacyPushers = pushers.where(
-      (pusher) =>
-          pusher.appId == thisAppId || // To migrate older app-id format:
-          ((pusher.appId == 'chat.fluffy.fluffychat.data_message' ||
-                  pusher.appId == 'chat.fluffy.fluffychat') &&
-              pusher.pushkey == token),
+      (pusher) => pusher.appId == thisAppId && pusher.pushkey == token,
     );
     for (final pusher in legacyPushers) {
       try {
@@ -380,28 +383,43 @@ class BackgroundPush {
       await _upUnregistered(i);
       return;
     }
-    var endpoint =
-        'https://matrix.gateway.unifiedpush.org/_matrix/push/v1/notify';
+    if (!ServiceEndpointPolicy.permitsHttps(newEndpoint)) {
+      Logs().w('[Push] Rejected insecure distributor endpoint.');
+      return;
+    }
+    var endpoint = AppSettings.pushNotificationsGatewayUrl.value;
     try {
       final url = Uri.parse(newEndpoint)
           .replace(path: '/_matrix/push/v1/notify', query: '')
           .toString()
           .split('?')
           .first;
-      final res = json.decode(
-        utf8.decode((await http.get(Uri.parse(url))).bodyBytes),
-      );
-      if (res['gateway'] == 'matrix' ||
-          (res['unifiedpush'] is Map &&
-              res['unifiedpush']['gateway'] == 'matrix')) {
-        endpoint = url;
+      final client = http.Client();
+      try {
+        final request = http.Request('GET', Uri.parse(url))
+          ..followRedirects = false;
+        final response = await http.Response.fromStream(
+          await client.send(request).timeout(const Duration(seconds: 10)),
+        ).timeout(const Duration(seconds: 10));
+        if (response.statusCode != 200) {
+          throw StateError('Gateway discovery failed');
+        }
+        final res = json.decode(utf8.decode(response.bodyBytes));
+        if (res['gateway'] == 'matrix' ||
+            (res['unifiedpush'] is Map &&
+                res['unifiedpush']['gateway'] == 'matrix')) {
+          endpoint = url;
+        }
+      } finally {
+        client.close();
       }
-    } catch (e) {
-      Logs().i(
-        '[Push] No self-hosted unified push gateway present: $newEndpoint',
-      );
+    } catch (_) {
+      Logs().i('[Push] No self-hosted gateway discovered.');
     }
-    Logs().i('[Push] UnifiedPush using endpoint $endpoint');
+    if (!ServiceEndpointPolicy.permitsPushGateway(endpoint)) {
+      Logs().w('[Push] Configure an independent Matrix push gateway.');
+      return;
+    }
 
     for (final client in clients) {
       await setupPusher(

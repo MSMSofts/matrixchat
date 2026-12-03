@@ -1884,7 +1884,6 @@
     "readUpToHere": "Читати тут",
     "jump": "Перейти",
     "openLinkInBrowser": "Відкрити посилання у браузері",
-    "reportErrorDescription": "О, ні. Щось пішло не так. Якщо хочете, можете повідомити про помилку розробникам.",
     "report": "повідомити",
     "notAnImage": "Не файл зображення.",
     "importNow": "Імпортувати зараз",
@@ -1997,31 +1996,7 @@
     "leaveEmptyToClearStatus": "Лишіть порожнім, щоб оновити статус.",
     "joinSpace": "Приєднатися до простору",
     "searchForUsers": "Пошук @користувачів...",
-    "sessionLostBody": "Ваш сеанс втрачено. Будь ласка, повідомте про цю помилку розробникам за адресою {url}. Текст помилки: {error}",
-    "@sessionLostBody": {
-        "type": "String",
-        "placeholders": {
-            "url": {
-                "type": "String"
-            },
-            "error": {
-                "type": "String"
-            }
-        }
-    },
     "initAppError": "Виникла помилка під час запуску застосунку",
-    "restoreSessionBody": "Наразі застосунок намагається відновити ваш сеанс з резервної копії. Будь ласка, повідомте про цю помилку розробникам за адресою {url}. Текст помилки: {error}",
-    "@restoreSessionBody": {
-        "type": "String",
-        "placeholders": {
-            "url": {
-                "type": "String"
-            },
-            "error": {
-                "type": "String"
-            }
-        }
-    },
     "acceptedKeyVerification": "{sender} погоджується звірити ключі",
     "@acceptedKeyVerification": {
         "type": "String",
@@ -2113,7 +2088,6 @@
     "passwordRecoverySettings": "Налаштування відновлення пароля",
     "knock": "Постукатись",
     "knocking": "Стукаються",
-    "noDatabaseEncryption": "Шифрування бази даних не підтримується на цій платформі",
     "usersMustKnock": "Користувачі повинні постукатись",
     "noOneCanJoin": "Ніхто не може приєднатись",
     "chatCanBeDiscoveredViaSearchOnServer": "Бесіду можна знайти за допомогою пошуку на {server}",

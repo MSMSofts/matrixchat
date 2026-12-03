@@ -1577,7 +1577,6 @@
     "@sendAsText": {
         "type": "String"
     },
-    "reportErrorDescription": "Ceva a eșuat. Vă rugăm să încercați din nou mai tărziu. Dacă doriți, puteți să reportați problema la dezvoltatori.",
     "openLinkInBrowser": "Deschideți linkul în browser",
     "send": "Trimiteți",
     "@send": {
@@ -2034,17 +2033,6 @@
             }
         }
     },
-    "@sessionLostBody": {
-        "type": "String",
-        "placeholders": {
-            "url": {
-                "type": "String"
-            },
-            "error": {
-                "type": "String"
-            }
-        }
-    },
     "@thereAreCountUsersBlocked": {
         "type": "String",
         "count": {}
@@ -2096,17 +2084,6 @@
         "type": "String",
         "placeholders": {
             "sender": {
-                "type": "String"
-            }
-        }
-    },
-    "@restoreSessionBody": {
-        "type": "String",
-        "placeholders": {
-            "url": {
-                "type": "String"
-            },
-            "error": {
                 "type": "String"
             }
         }

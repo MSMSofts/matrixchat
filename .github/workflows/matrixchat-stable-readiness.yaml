@@ -1,0 +1,33 @@
+name: MatrixChat Stable Readiness
+on:
+  push:
+    branches: [security-hardening]
+    paths:
+      - 'scripts/stable_readiness.py'
+      - 'docs/device-verification.md'
+      - '.github/workflows/matrixchat-stable-readiness.yaml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  report:
+    if: github.repository == 'MSMSofts/matrixchat' && (github.ref == 'refs/heads/security-hardening' || github.ref == 'refs/heads/main')
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Record open release gates (not a release approval)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 scripts/stable_readiness.py "$GITHUB_SHA" "$GITHUB_REF_NAME" --out stable-readiness.json --report-only
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: matrixchat-stable-readiness
+          path: stable-readiness.json
+          if-no-files-found: error
+          retention-days: 30

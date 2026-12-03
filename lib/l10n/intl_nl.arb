@@ -1890,7 +1890,6 @@
     "exportEmotePack": "Emote-pakket als zip exporteren",
     "replace": "Vervang",
     "report": "Rapporteer",
-    "reportErrorDescription": "😭 Oh nee. Er is iets misgegaan. Probeer het later nog eens. Als je wilt, kun je de bug rapporteren aan de ontwikkelaars.",
     "sendTypingNotifications": "Toon 'aan het typen'-meldingen",
     "chatPermissions": "Chatrechten",
     "chatDescription": "Onderwerp",
@@ -2014,7 +2013,6 @@
             }
         }
     },
-    "noDatabaseEncryption": "Database versleuteling is niet ondersteund op dit platform",
     "thereAreCountUsersBlocked": "Momenteel zijn er {count} personen geblokkeerd.",
     "@thereAreCountUsersBlocked": {
         "type": "String",
@@ -2147,18 +2145,6 @@
             }
         }
     },
-    "sessionLostBody": "Je sessie is verlopen. Meldt alsjeblieft deze fout aan de ontwikkelaars via deze link {url}. De foutmelding is: {error}",
-    "@sessionLostBody": {
-        "type": "String",
-        "placeholders": {
-            "url": {
-                "type": "String"
-            },
-            "error": {
-                "type": "String"
-            }
-        }
-    },
     "sendTypingNotificationsDescription": "Andere deelnemers in de chat kunnen zien wanneer je een bericht aan het typen bent.",
     "sendCanceled": "Versturen geannuleerd",
     "opacity": "Doorzichtigheid:",
@@ -2243,18 +2229,6 @@
     "name": "Naam",
     "verifyOtherDeviceDescription": "Een geverifieerd ander apparaat zorgt ervoor dat de apparaten sleutels uitwisselen, wat je beveiliging versterkt. 💪 Als je de verificatie start verschijnt er een popup op beide apparaten. Hier staat een reeks emoji's of getallen die je met elkaar moet vergelijken. Het is handig om beide apparaten bij de hand te hebben voordat je de verificatie start. 🤳",
     "commandHint_unignore": "Herstel de negeerde Matrix-ID",
-    "restoreSessionBody": "De app probeert nu je sessie te herstellen van een back-up. Meldt alsjeblieft deze fout aan de ontwikkelaars via deze link {url}. De foutmelding is: {error}",
-    "@restoreSessionBody": {
-        "type": "String",
-        "placeholders": {
-            "url": {
-                "type": "String"
-            },
-            "error": {
-                "type": "String"
-            }
-        }
-    },
     "sendReadReceipts": "Leesbevestigingen versturen",
     "formattedMessages": "Opgemaakte berichten",
     "chatPermissionsDescription": "Stel het gewenste rechten-niveau in voor bepaalde acties in deze chat. Het rechten-niveau 0, 50 en 100 zijn gebruikelijk voor deelnemer, moderator en beheerder, maar elke verdeling is mogelijk.",
@@ -2770,8 +2744,6 @@
     "doubleTapToReact": "Dubbele tik om te reageren",
     "doubleTapToReactDescription": "Dubbele tik op een bericht om te reageren of tekst te selecteren",
     "doubleTapReaction": "Dubbele tik reactie",
-    "shareCrashReports": "Foutmeldingen delen",
-    "shareCrashReportsDescription": "Automatisch foutmeldingen delen met de ontwikkelaars?",
     "countActiveCallMembers": "{count} actieve oproep deelnemers",
     "@countActiveCallMembers": {
         "placeholders": {

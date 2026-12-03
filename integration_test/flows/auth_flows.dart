@@ -11,7 +11,7 @@ import '../data/environment_constants.dart';
 import '../utils/fluffy_chat_tester.dart';
 
 Future<void> finalLogout(WidgetTester widgetTester) =>
-    widgetTester.startFluffyChatTest().then((tester) => tester.logout());
+    FluffyChatTester(widgetTester).logout();
 
 extension AuthFlows on FluffyChatTester {
   Future<void> initCryptoIdentity({String username = user1Name}) async {

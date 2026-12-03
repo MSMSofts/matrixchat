@@ -10,9 +10,7 @@ import '../data/environment_constants.dart';
 import '../utils/fluffy_chat_tester.dart';
 import 'auth_flows.dart';
 
-Future<void> multiAccount(WidgetTester widgetTester) => widgetTester
-    .startFluffyChatTest()
-    .then((tester) => tester._multiAccountAndNotifications());
+Future<void> multiAccount(WidgetTester widgetTester) => FluffyChatTester(widgetTester)._multiAccountAndNotifications();
 
 extension on FluffyChatTester {
   Future<void> _multiAccountAndNotifications() async {
