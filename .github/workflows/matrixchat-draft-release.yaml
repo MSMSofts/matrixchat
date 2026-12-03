@@ -21,6 +21,8 @@ jobs:
     if: github.repository == 'MSMSofts/matrixchat' && github.ref == 'refs/heads/security-hardening'
     runs-on: ubuntu-latest
     timeout-minutes: 100
+    outputs:
+      publish: ${{ steps.release_gate.outputs.publish }}
     permissions:
       contents: read
       actions: read
@@ -62,6 +64,20 @@ jobs:
         run: |
           python3 scripts/assemble_release.py release/candidate.json evidence incoming release-dist
           python3 scripts/register_release.py release-dist
+      - name: Check public release authorization and full CI result
+        id: release_gate
+        shell: bash
+        run: |
+          set -euo pipefail
+          if jq -e '.publish_prerelease == true' release/candidate.json >/dev/null; then
+            jq -e '.pull_request_result == "success"' release-dist/RELEASE.json >/dev/null || {
+              echo "::error::Full PR workflow must pass before publishing"
+              exit 1
+            }
+            echo "publish=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "publish=false" >> "$GITHUB_OUTPUT"
+          fi
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: matrixchat-verified-release-payload
@@ -71,15 +87,15 @@ jobs:
 
   draft:
     needs: assemble
-    # The owner must explicitly authorize the protected release environment.
-    # The prior Actions identity received HTTP 403; never retry with that token.
-    # The opt-in variable itself does not grant GitHub permissions.
-    if: github.repository == 'MSMSofts/matrixchat' && github.ref == 'refs/heads/security-hardening' && (vars.MATRIXCHAT_ENABLE_DRAFT_RELEASE == 'true' || vars.MATRIXCHAT_ENABLE_AUTO_RELEASE == 'true')
+    # Owner explicitly changed Actions permissions and authorized RC.2 publication.
+    # Keep environment protections and use a job-scoped, ephemeral Actions token.
+    # A new permission denial is a hard failure; no alternate-token fallback.
+    if: github.repository == 'MSMSofts/matrixchat' && github.ref == 'refs/heads/security-hardening' && (needs.assemble.outputs.publish == 'true' || vars.MATRIXCHAT_ENABLE_DRAFT_RELEASE == 'true')
     runs-on: ubuntu-latest
     timeout-minutes: 20
     environment: matrixchat-release-registration
     permissions:
-      contents: read
+      contents: write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
@@ -90,12 +106,12 @@ jobs:
           path: release-dist/
       - name: Register verified candidate and optionally publish
         env:
-          GH_TOKEN: ${{ secrets.MATRIXCHAT_RELEASE_TOKEN }}
-          AUTO_RELEASE: ${{ vars.MATRIXCHAT_ENABLE_AUTO_RELEASE }}
+          GH_TOKEN: ${{ github.token }}
+          AUTO_RELEASE: ${{ needs.assemble.outputs.publish }}
         shell: bash
         run: |
           set -euo pipefail
-          : "${GH_TOKEN:?Configure the authorized environment release credential}"
+          : "${GH_TOKEN:?GitHub Actions token unavailable}"
           if [[ "$AUTO_RELEASE" == true ]]; then
             python3 scripts/register_release.py release-dist --publish-prerelease
           else

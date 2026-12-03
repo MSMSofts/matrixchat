@@ -106,8 +106,8 @@ def register(root, publish=False):
     if not publish:
         print("Owner review remains required.")
         return
-    # Only the protected environment's authorized owner credential can reach
-    # this step. No retry with the previously forbidden Actions identity.
+    # The protected environment authorizes this job-scoped Actions credential.
+    # Any API permission denial stops the job; no credential fallback.
     subprocess.run(["gh", "release", "edit", tag, "--repo", REPO,
                     "--draft=false", "--prerelease", "--latest=false"], check=True)
     public = json.loads(gh("api", "repos/" + REPO + "/releases/tags/" + tag))

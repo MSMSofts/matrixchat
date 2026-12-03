@@ -6,5 +6,6 @@
   "pull_request_run": 47091788659,
   "app_version": "2.11.6+3580",
   "channel": "candidate",
-  "windows_installer": true
+  "windows_installer": true,
+  "publish_prerelease": true
 }
