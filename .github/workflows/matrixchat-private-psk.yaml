@@ -1,0 +1,40 @@
+name: MatrixChat Private PSK Lab
+on:
+  push:
+    branches: [feature/private-psk]
+    paths:
+      - 'packages/matrixchat_private/**'
+      - '.github/workflows/matrixchat-private-psk.yaml'
+      - 'docs/private-psk.md'
+  pull_request:
+    paths:
+      - 'packages/matrixchat_private/**'
+      - '.github/workflows/matrixchat-private-psk.yaml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  private-core:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2
+        with:
+          flutter-version-file: .fvmrc
+      - name: Resolve experimental package
+        working-directory: packages/matrixchat_private
+        run: dart pub get
+      - name: Analyze and test
+        working-directory: packages/matrixchat_private
+        run: |
+          dart analyze
+          dart test --reporter expanded
+      - name: Record dependency resolution
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: matrixchat-private-lab-lock
+          path: packages/matrixchat_private/pubspec.lock
+          if-no-files-found: error

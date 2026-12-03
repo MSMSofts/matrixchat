@@ -1,0 +1,10 @@
+name: matrixchat_private
+description: Experimental local-only pre-shared encryption engine for MatrixChat.
+version: 0.1.0
+publish_to: none
+environment:
+  sdk: ">=3.11.1 <4.0.0"
+dependencies:
+  cryptography: 2.9.0
+dev_dependencies:
+  test: ^1.26.3
