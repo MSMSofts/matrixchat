@@ -148,7 +148,7 @@ final class PrivateGateway {
         base64Url.encode(_cat([id, sealed]))].join('.');
       _verify(await t.currentEvidence(), sending: true);
       if (!identical(vault.session, session)) throw StateError('Private session changed');
-      return t.sendEncryptedPrivateText({
+      return await t.sendEncryptedPrivateText({
         'msgtype': 'm.text', 'body': placeholder, fileField: envelope,
       });
     } finally {
