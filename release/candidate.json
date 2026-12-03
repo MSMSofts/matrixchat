@@ -7,5 +7,6 @@
   "app_version": "2.11.6+3580",
   "channel": "candidate",
   "windows_installer": true,
-  "publish_prerelease": true
+  "publish_prerelease": true,
+  "platform_scope": "without-ios"
 }

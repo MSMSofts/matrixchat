@@ -1,12 +1,13 @@
 # SPDX-FileCopyrightText: 2026 MatrixChat contributors
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Validate seven existing build artifacts and create a draft RC payload."""
+"""Validate selected build artifacts and create an RC payload."""
 import hashlib
 import json
 from pathlib import Path
 import re
 import shutil
 import sys
+from release_scope import scoped_results
 
 TARGETS = {
     "android": ("android-universal", "matrixchat-android-candidate.apk", "Ephemeral debug signature; separate candidate application ID"),
@@ -75,10 +76,18 @@ def main():
     build = load(evidence / "build.json")
     security = load(evidence / "security.json")
     pr = load(evidence / "pr.json")
-    verify_run(build, plan["build_run"], commit, "MatrixChat Platform Candidates")
+    scope = plan.get("platform_scope", "all")
+    require(scope in ("all", "without-ios"), "Unknown platform scope")
+    selected = dict(TARGETS)
+    jobs = None
+    verify_run(build, plan["build_run"], commit, "MatrixChat Platform Candidates", scope == "all")
     verify_run(security, plan["security_run"], commit, "MatrixChat Security Checks")
     verify_run(pr, plan["pull_request_run"], commit, "Pull Request Workflow", False)
-    expected = {"matrixchat-" + name + "-" + commit for name in TARGETS}
+    if scope == "without-ios":
+        selected.pop("ios-unsigned")
+        jobs = scoped_results(load(evidence / "build-jobs.json"),
+                              load(evidence / "pr-jobs.json"), build, pr)
+    expected = {"matrixchat-" + name + "-" + commit for name in selected}
     require({p.name for p in incoming.iterdir()} == expected, "Missing or unexpected platform artifacts")
     output.mkdir(parents=True, exist_ok=False)
     inventory = []
@@ -86,7 +95,7 @@ def main():
     require(bool(canonical_license), "Missing source license")
     shutil.copyfile(evidence / "LICENSE", output / "LICENSE")
     normalized_license = canonical_license.replace(b"\r\n", b"\n")
-    for name, (target, binary, signing) in TARGETS.items():
+    for name, (target, binary, signing) in selected.items():
         folder = incoming / ("matrixchat-" + name + "-" + commit)
         extras = ("matrixchat-windows-x64-setup.exe",) if installer_enabled and name == "windows-x64" else ()
         meta = verify_artifact(folder, commit, target, binary, extras)
@@ -118,6 +127,10 @@ def main():
                 "build_run": build["html_url"], "security_run": security["html_url"],
                 "pull_request_run": pr["html_url"], "pull_request_result": pr["conclusion"],
                 "artifacts": inventory, "sbom_scope": "Dart dependencies only"}
+    manifest["platform_scope"] = scope
+    if jobs is not None:
+        manifest["scoped_job_results"] = jobs
+        manifest["deferred_platforms"] = ["ios-device"]
     if installer_enabled:
         manifest["windows_installer"] = True
     (output / "RELEASE.json").write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
@@ -127,11 +140,12 @@ def main():
         "", "## Highlights", "",
         "- Native SQLCipher media and draft vaults; non-destructive key recovery.",
         "- Verified identity continuity, strict message policy, protected local PIN and RTC key checks.",
-        "- Web security controls, dependency and secret scans, Dart SBOM and seven platform builds.",
+        "- Web security controls, dependency and secret scans, Dart SBOM and verified platform builds.",
         "", "## Verification", "",
         "- Source: `" + commit + "`",
         "- Embedded application version: `" + plan["app_version"] + "` (release label is independent).",
-        "- Seven platform builds: passed. Security checks: passed.",
+        "- " + str(len(selected)) + " selected platform builds: passed. Security checks: passed.",
+        "- iOS package deferred; Apple debug jobs may be cancelled before runner assignment. See recorded job results in RELEASE.json." if scope == "without-ios" else "- All seven platform packages included.",
         "- Full PR workflow: " + pr["conclusion"] + ". Review the linked workflow for individual test outcomes; independent device and interoperability testing remain outstanding.",
         "- Build and security run links: " + build["html_url"] + " ; " + security["html_url"],
         "", "## Downloads", "", "| Target | Package | Signing / limitations |", "| --- | --- | --- |",

@@ -7,6 +7,7 @@ import json
 from pathlib import Path
 import re
 import subprocess
+from release_scope import validate_record
 
 REPO = "MSMSofts/matrixchat"
 PACKAGES = {
@@ -38,7 +39,14 @@ def verify(root):
     require(re.fullmatch(r"(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)-rc\.[1-9][0-9]*", version) is not None, "Not an RC version")
     require(re.fullmatch(r"[a-f0-9]{40}", commit) is not None, "Invalid source commit")
     require(manifest["project"] == "MatrixChat" and manifest["channel"] == "candidate" and manifest["production_approved"] is False, "Only non-production MatrixChat RCs are supported")
-    expected = {target: "matrixchat-" + version + "-" + suffix for target, suffix in PACKAGES.items()}
+    scope = manifest.get("platform_scope", "all")
+    require(scope in ("all", "without-ios"), "Unknown platform scope")
+    packages = dict(PACKAGES)
+    if scope == "without-ios":
+        require(manifest.get("deferred_platforms") == ["ios-device"], "Wrong deferred platform")
+        validate_record(manifest["scoped_job_results"])
+        packages.pop("ios-device")
+    expected = {target: "matrixchat-" + version + "-" + suffix for target, suffix in packages.items()}
     installer_enabled = manifest.get("windows_installer", False)
     require(type(installer_enabled) is bool, "Invalid installer flag")
     if installer_enabled:
@@ -64,7 +72,7 @@ def verify(root):
         build_target = "windows-x64" if target == "windows-x64-installer" else target
         require(item["build"]["commit"] == commit and item["build"]["production_approved"] is False and item["build"]["target"] == build_target, "Wrong build source")
     require(not expected, "Missing platforms")
-    print(f"Verified seven platforms, {len(inventory)} binaries, metadata and checksums for {version}")
+    print(f"Verified {len(packages)} platforms, {len(inventory)} binaries, metadata and checksums for {version}")
     return manifest, sorted(files)
 
 def gh(*args):
@@ -73,8 +81,11 @@ def gh(*args):
 def register(root, publish=False):
     manifest, files = verify(root)
     if publish:
-        require(manifest.get("pull_request_result") == "success",
-                "Public prerelease requires a successful full PR workflow")
+        if manifest.get("platform_scope") == "without-ios":
+            validate_record(manifest["scoped_job_results"])
+        else:
+            require(manifest.get("pull_request_result") == "success",
+                    "Full-scope public prerelease requires successful full PR workflow")
     tag = "v" + manifest["version"]
     commit = manifest["source_commit"]
     # Authentication is supplied by the invoking owner or approved CI identity.
