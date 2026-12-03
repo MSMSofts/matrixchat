@@ -1,6 +1,6 @@
 # SPDX-FileCopyrightText: 2026 MatrixChat contributors
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Verify a candidate payload and optionally register an unpublished GitHub draft."""
+"""Verify a candidate payload, register a draft, and optionally publish a verified RC."""
 import argparse
 import hashlib
 import json
@@ -70,8 +70,11 @@ def verify(root):
 def gh(*args):
     return subprocess.check_output(["gh", *args], text=True).strip()
 
-def register(root):
+def register(root, publish=False):
     manifest, files = verify(root)
+    if publish:
+        require(manifest.get("pull_request_result") == "success",
+                "Public prerelease requires a successful full PR workflow")
     tag = "v" + manifest["version"]
     commit = manifest["source_commit"]
     # Authentication is supplied by the invoking owner or approved CI identity.
@@ -99,15 +102,36 @@ def register(root):
         require(asset["name"] not in actual and asset["state"] == "uploaded", "Invalid remote asset")
         actual[asset["name"]] = (asset["size"], asset.get("digest"))
     require(actual == expected, "Draft assets differ from verified payload")
-    print("Draft created and all uploaded asset digests verified; owner review remains required.")
+    print("Draft created and all uploaded asset digests verified.")
+    if not publish:
+        print("Owner review remains required.")
+        return
+    # Only the protected environment's authorized owner credential can reach
+    # this step. No retry with the previously forbidden Actions identity.
+    subprocess.run(["gh", "release", "edit", tag, "--repo", REPO,
+                    "--draft=false", "--prerelease", "--latest=false"], check=True)
+    public = json.loads(gh("api", "repos/" + REPO + "/releases/tags/" + tag))
+    require(public["id"] == release["id"] and public["draft"] is False
+            and public["prerelease"] is True, "Unexpected published release status")
+    require(gh("api", "repos/" + REPO + "/commits/" + tag, "--jq", ".sha") == commit,
+            "Published tag/source mismatch")
+    remote = {asset["name"]: (asset["size"], asset.get("digest"))
+              for asset in public["assets"] if asset["state"] == "uploaded"}
+    require(len(public["assets"]) == len(expected) and remote == expected,
+            "Published asset verification failed")
+    print("Verified public prerelease: " + public["html_url"])
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("payload", type=Path)
-    parser.add_argument("--create-draft", action="store_true", help="Explicitly create an unpublished prerelease using existing authorized gh credentials")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--create-draft", action="store_true",
+                      help="Create an unpublished prerelease using authorized credentials")
+    mode.add_argument("--publish-prerelease", action="store_true",
+                      help="Publish a verified RC after full PR success")
     args = parser.parse_args()
-    if args.create_draft:
-        register(args.payload)
+    if args.create_draft or args.publish_prerelease:
+        register(args.payload, publish=args.publish_prerelease)
     else:
         verify(args.payload)
 

@@ -20,7 +20,7 @@ jobs:
   assemble:
     if: github.repository == 'MSMSofts/matrixchat' && github.ref == 'refs/heads/security-hardening'
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 100
     permissions:
       contents: read
       actions: read
@@ -40,9 +40,21 @@ jobs:
           pr=$(jq -er '.pull_request_run | numbers' release/candidate.json)
           sha=$(jq -er '.source_commit | strings' release/candidate.json)
           [[ "$sha" =~ ^[0-9a-f]{40}$ ]]
-          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$build" > evidence/build.json
-          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$security" > evidence/security.json
-          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$pr" > evidence/pr.json
+          # Wait for the explicitly selected runs; never substitute an older build.
+          for attempt in $(seq 1 150); do
+            gh api "repos/$GITHUB_REPOSITORY/actions/runs/$build" > evidence/build.json
+            gh api "repos/$GITHUB_REPOSITORY/actions/runs/$security" > evidence/security.json
+            gh api "repos/$GITHUB_REPOSITORY/actions/runs/$pr" > evidence/pr.json
+            jq -e --arg sha "$sha" '.head_sha == $sha and .head_repository.full_name == "MSMSofts/matrixchat"' evidence/build.json evidence/security.json evidence/pr.json >/dev/null
+            if jq -e -s 'all(.[]; .status == "completed")' evidence/build.json evidence/security.json evidence/pr.json >/dev/null; then
+              break
+            fi
+            if [ "$attempt" -eq 150 ]; then
+              echo "::error::Selected release verification runs did not complete"
+              exit 1
+            fi
+            sleep 30
+          done
           gh api -H "Accept: application/vnd.github.raw+json" "repos/$GITHUB_REPOSITORY/contents/LICENSE?ref=$sha" > evidence/LICENSE
           gh run download "$build" --repo "$GITHUB_REPOSITORY" --pattern "matrixchat-*-$sha" --dir incoming
           gh run download "$security" --repo "$GITHUB_REPOSITORY" --name dart-dependency-inventory --dir evidence/sbom
@@ -62,7 +74,7 @@ jobs:
     # The owner must explicitly authorize the protected release environment.
     # The prior Actions identity received HTTP 403; never retry with that token.
     # The opt-in variable itself does not grant GitHub permissions.
-    if: github.repository == 'MSMSofts/matrixchat' && github.ref == 'refs/heads/security-hardening' && vars.MATRIXCHAT_ENABLE_DRAFT_RELEASE == 'true'
+    if: github.repository == 'MSMSofts/matrixchat' && github.ref == 'refs/heads/security-hardening' && (vars.MATRIXCHAT_ENABLE_DRAFT_RELEASE == 'true' || vars.MATRIXCHAT_ENABLE_AUTO_RELEASE == 'true')
     runs-on: ubuntu-latest
     timeout-minutes: 20
     environment: matrixchat-release-registration
@@ -76,11 +88,16 @@ jobs:
         with:
           name: matrixchat-verified-release-payload
           path: release-dist/
-      - name: Create draft prerelease only
+      - name: Register verified candidate and optionally publish
         env:
           GH_TOKEN: ${{ secrets.MATRIXCHAT_RELEASE_TOKEN }}
+          AUTO_RELEASE: ${{ vars.MATRIXCHAT_ENABLE_AUTO_RELEASE }}
         shell: bash
         run: |
           set -euo pipefail
           : "${GH_TOKEN:?Configure the authorized environment release credential}"
-          python3 scripts/register_release.py release-dist --create-draft
+          if [[ "$AUTO_RELEASE" == true ]]; then
+            python3 scripts/register_release.py release-dist --publish-prerelease
+          else
+            python3 scripts/register_release.py release-dist --create-draft
+          fi

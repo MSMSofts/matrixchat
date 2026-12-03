@@ -1,9 +1,9 @@
 {
   "version": "2.11.6-rc.2",
-  "source_commit": "f4fac9a37234341a0d81a2fe110cac4a5605759d",
-  "build_run": 46095851930,
-  "security_run": 46095855587,
-  "pull_request_run": 46095855493,
+  "source_commit": "c9dee6765ac55a7d42f94c7b038548c829c099c5",
+  "build_run": 47091778745,
+  "security_run": 47091788664,
+  "pull_request_run": 47091788659,
   "app_version": "2.11.6+3580",
   "channel": "candidate",
   "windows_installer": true
