@@ -1,0 +1,22 @@
+# SPDX-FileCopyrightText: 2026 MatrixChat contributors
+# SPDX-License-Identifier: AGPL-3.0-or-later
+name: matrixchat_private_ui
+description: Isolated native MatrixChat Private Lab interface.
+version: 0.1.0
+publish_to: none
+environment:
+  sdk: ">=3.11.1 <4.0.0"
+dependencies:
+  file_selector: ^1.1.0
+  flutter:
+    sdk: flutter
+  matrix: 18.0.0
+  matrixchat_private:
+    path: ../matrixchat_private
+  matrixchat_private_matrix:
+    path: ../matrixchat_private_matrix
+  path_provider: ^2.1.6
+  sqflite_common_ffi: 2.4.5
+dev_dependencies:
+  flutter_test:
+    sdk: flutter

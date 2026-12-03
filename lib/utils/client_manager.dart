@@ -18,6 +18,7 @@ import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:flutter_vodozemac/flutter_vodozemac.dart' as vod;
 import 'package:matrix/encryption/utils/key_verification.dart';
 import 'package:matrix/matrix.dart';
+import 'package:matrixchat_private_matrix/matrixchat_private_matrix.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'matrix_sdk_extensions/flutter_matrix_dart_sdk_database/builder.dart';
@@ -114,7 +115,7 @@ abstract class ClientManager {
     );
     final enableSoftLogout = AppSettings.enableSoftLogout.value;
 
-    return Client(
+    return PrivateLabClient(
       clientName,
       httpClient: CustomHttpClient.createHTTPClient(),
       verificationMethods: {

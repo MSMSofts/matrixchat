@@ -41,7 +41,8 @@ final class MatrixPrivateTransport implements PrivateMatrixMediaTransport {
 
   void _requireRoom() {
     final server = _client.baseUri;
-    if (_client.userID != local.userId || _client.deviceID != local.deviceId ||
+    if (!privateLabEnabled || _client is! PrivateLabClient ||
+        _client.userID != local.userId || _client.deviceID != local.deviceId ||
         !_client.isLogged() || !_client.encryptionEnabled ||
         _client.getRoomById(room.id) != room ||
         room.encryptionAlgorithm != _algorithm ||
@@ -130,8 +131,11 @@ final class MatrixPrivateTransport implements PrivateMatrixMediaTransport {
       }
       await currentEvidence();
       _requireRoom();
-      final id = await _client.sendMessage(room.id, EventTypes.Encrypted,
-        _client.generateUniqueTransactionId(), outer);
+      final client = _client;
+      if (client is! PrivateLabClient || !privateLabEnabled) {
+        throw StateError('Private Lab transport not enabled');
+      }
+      final id = await client._sendPrivateOuter(room.id, outer);
       if (!id.startsWith(r'$')) throw StateError('Matrix send not acknowledged');
       return id;
     } finally { _sending = false; }
@@ -148,8 +152,11 @@ final class MatrixPrivateTransport implements PrivateMatrixMediaTransport {
       mimeType: 'application/octet-stream').encrypt();
     if (outer.data.length != opaque.length) throw StateError('Matrix media encryption failed');
     await currentEvidence();
-    final uri = await _client.uploadContent(outer.data,
-      filename: 'private.bin', contentType: 'application/octet-stream');
+    final client = _client;
+    if (client is! PrivateLabClient || !privateLabEnabled) {
+      throw StateError('Private Lab transport not enabled');
+    }
+    final uri = await client._uploadPrivateOuter(outer.data);
     return PrivateMediaReference(mxc: uri, matrixKey: outer.k,
       matrixIv: outer.iv, matrixSha256: outer.sha256);
   }
@@ -247,5 +254,64 @@ final class MatrixPrivateTransport implements PrivateMatrixMediaTransport {
       verifiedDeviceIds: current.verifiedDeviceIds,
       sender: PrivateSender(pin.userId,pin.deviceId)),
       content: Map<String,Object?>.from(decoded.content), eventId: event.eventId);
+  }
+}
+
+/// A deliberately isolated compile-time lab. In this build, ordinary
+/// Matrix room sends and media uploads are denied account-wide, including
+/// calls from sharing/forwarding paths that do not open the Private page.
+/// Normal production builds delegate unchanged to the original SDK methods.
+const privateLabEnabled = bool.fromEnvironment('MATRIXCHAT_PRIVATE_LAB');
+
+final class PrivateLabClient extends Client {
+  PrivateLabClient(
+    super.clientName, {
+    required super.database,
+    super.httpClient,
+    super.verificationMethods,
+    super.importantStateEvents,
+    super.customImageResizer,
+    super.logLevel,
+    super.supportedLoginTypes,
+    super.nativeImplementations,
+    super.defaultNetworkRequestTimeout,
+    super.enableDehydratedDevices,
+    super.shareKeysWith,
+    super.onSoftLogout,
+    super.sendTimelineEventTimeout,
+  });
+
+  @override
+  Future<String> sendMessage(
+    String roomId, String eventType, String txnId, Map<String,Object?> body,
+  ) async {
+    if (privateLabEnabled) throw StateError('Ordinary room sends disabled in Private Lab');
+    return super.sendMessage(roomId,eventType,txnId,body);
+  }
+
+  @override
+  Future<Uri> uploadContent(
+    Uint8List file, {String? filename, String? contentType},
+  ) async {
+    if (privateLabEnabled) throw StateError('Ordinary media uploads disabled in Private Lab');
+    return super.uploadContent(file,filename:filename,contentType:contentType);
+  }
+
+  Future<String> _sendPrivateOuter(
+    String roomId, Map<String,Object?> body,
+  ) async {
+    if (!privateLabEnabled || body['algorithm'] != 'm.megolm.v1.aes-sha2' ||
+        body['ciphertext'] is! String || body['session_id'] is! String ||
+        body.keys.any((k)=>!['algorithm','ciphertext','session_id','device_id','sender_key'].contains(k))) {
+      throw StateError('Private outer send denied');
+    }
+    return super.sendMessage(roomId,EventTypes.Encrypted,generateUniqueTransactionId(),body);
+  }
+
+  Future<Uri> _uploadPrivateOuter(Uint8List data) async {
+    if (!privateLabEnabled || data.length > PrivateGateway.maxMediaBytes) {
+      throw StateError('Private outer upload denied');
+    }
+    return super.uploadContent(data,filename:'private.bin',contentType:'application/octet-stream');
   }
 }

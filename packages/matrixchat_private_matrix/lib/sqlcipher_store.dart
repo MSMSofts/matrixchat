@@ -31,6 +31,13 @@ final class PrivateSqlCipherStore implements PrivateLocalStore {
           !['v','account','room','epoch','mode','salt'].contains(k))) {
         throw StateError('Private credential persistence prohibited in account DB');
       }
+    } else if (slot.startsWith('private-pins-v1.')) {
+      final row = jsonDecode(value);
+      if (row is! List || row.length != 2 || row.any((pin) =>
+          pin is! List || pin.length != 4 ||
+          pin.any((field) => field is! String || field.isEmpty || field.length > 1024))) {
+        throw StateError('Invalid local device pins');
+      }
     } else if (!slot.startsWith('private-replay-v1.') || !value.startsWith(r'$')) {
       throw StateError('Invalid Private local record');
     }

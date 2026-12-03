@@ -129,6 +129,18 @@ final class PrivateKeyVault {
     return decoded;
   }
 
+  /// Public local descriptor only; never returns saved root or password.
+  Future<PrivateDescriptor?> configuredDescriptor() async {
+    final raw = await store.read(_slot);
+    if (raw == null) return null;
+    final row = _parse(raw);
+    return PrivateDescriptor(
+      roomId: roomId, epoch: row['epoch'] as String,
+      mode: PrivateMode.values.byName(row['mode'] as String),
+      salt: base64Url.decode(row['salt'] as String),
+    );
+  }
+
   /// A remembered root may only be opened by an explicit local unlock
   /// action. Production UI must require local device authentication first.
   Future<void> unlock({

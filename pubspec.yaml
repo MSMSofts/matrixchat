@@ -62,6 +62,10 @@ dependencies:
   managed_configurations: ^1.2.0
   material_ui: 1.8.0
   matrix: ^18.0.0
+  matrixchat_private_matrix:
+    path: packages/matrixchat_private_matrix
+  matrixchat_private_ui:
+    path: packages/matrixchat_private_ui
   media_kit_libs_linux: ^1.2.1
   media_kit_libs_windows_audio: ^1.0.9
   mime: ^2.1.0

@@ -7,12 +7,24 @@ on:
     paths:
       - 'packages/matrixchat_private/**'
       - 'packages/matrixchat_private_matrix/**'
+      - 'packages/matrixchat_private_ui/**'
+      - 'lib/pages/chat/chat.dart'
+      - 'lib/utils/client_manager.dart'
+      - 'pubspec.yaml'
+      - 'pubspec.lock'
+      - 'analysis_options.yaml'
       - '.github/workflows/matrixchat-private-psk.yaml'
       - 'docs/private-psk.md'
   pull_request:
     paths:
       - 'packages/matrixchat_private/**'
       - 'packages/matrixchat_private_matrix/**'
+      - 'packages/matrixchat_private_ui/**'
+      - 'lib/pages/chat/chat.dart'
+      - 'lib/utils/client_manager.dart'
+      - 'pubspec.yaml'
+      - 'pubspec.lock'
+      - 'analysis_options.yaml'
       - '.github/workflows/matrixchat-private-psk.yaml'
   workflow_dispatch:
 permissions:
@@ -58,3 +70,21 @@ jobs:
           dart pub get
           dart analyze
           dart test --reporter expanded
+  private-ui:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2
+        with:
+          flutter-version-file: .fvmrc
+      - name: Analyze and test native experimental UI
+        working-directory: packages/matrixchat_private_ui
+        run: |
+          flutter pub get
+          flutter analyze
+          flutter test
+      - name: Verify root dependency lock
+        run: flutter pub get --enforce-lockfile
