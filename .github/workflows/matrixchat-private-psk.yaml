@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2026 MatrixChat contributors
+# SPDX-License-Identifier: AGPL-3.0-or-later
 name: MatrixChat Private PSK Lab
 on:
   push:

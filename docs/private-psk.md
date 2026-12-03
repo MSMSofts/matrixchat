@@ -1,3 +1,6 @@
+<!-- SPDX-FileCopyrightText: 2026 MatrixChat contributors -->
+<!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
+
 # MatrixChat Private — MCP1 / MCF1, experimental P1
 
 Status: disabled / not linked into MatrixChat application. A reviewable cryptographic foundation, not a production protocol approval. No existing Matrix security settings, room state, releases or send paths changed. New format, not a compatible CryptoPro CRP/CRS reader.

@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2026 MatrixChat contributors
+# SPDX-License-Identifier: AGPL-3.0-or-later
 name: matrixchat_private
 description: Experimental local-only pre-shared encryption engine for MatrixChat.
 version: 0.1.0
