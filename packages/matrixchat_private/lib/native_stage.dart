@@ -31,8 +31,9 @@ final class NativePrivateStage implements PrivateStage<NativeVerifiedFile> {
   bool _closed = false, _busy = false, _handedOff = false;
 
   static Future<NativePrivateStage> create(
-    Directory privateRoot, {int maxBytes = PrivateSession.maxFileBytes},
-  ) async {
+    Directory privateRoot, {
+    int maxBytes = PrivateSession.maxFileBytes,
+  }) async {
     if (maxBytes < 0 || maxBytes > PrivateSession.maxFileBytes ||
         await FileSystemEntity.type(privateRoot.path, followLinks: false) != FileSystemEntityType.directory) {
       throw ArgumentError('Invalid private staging directory or limit');

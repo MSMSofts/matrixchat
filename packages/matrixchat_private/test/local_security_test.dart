@@ -69,7 +69,7 @@ void main() {
   test('atomic replay ledger accepts reread, rejects new event id', () async {
     final store = MemoryStore();
     final ledger = PrivateReplayLedger(store, account);
-    final id = 'AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=';
+    const id = 'AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=';
     await ledger.claim(descriptor: descriptor(), sender: a, objectId: id, eventId: r'$one');
     await PrivateReplayLedger(store, account).claim(descriptor: descriptor(), sender: a, objectId: id, eventId: r'$one');
     await expectLater(ledger.claim(descriptor: descriptor(), sender: a, objectId: id, eventId: r'$two'), throwsStateError);
