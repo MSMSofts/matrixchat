@@ -5,6 +5,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
+import 'package:file_picker/file_picker.dart';
 import 'package:file_selector/file_selector.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -42,6 +43,8 @@ class _PrivateLabPageState extends State<PrivateLabPage>
   String? _pinsRaw, _pinsSlot;
   bool _ready = false, _configured = false, _confirmed = false, _busy = false;
   bool _rotatePanel = false, _showKey = false;
+  bool _initializing = false;
+  XFile? _pendingFile;
   int _generation = 0;
   String _status = 'Initializing local Private workspace...';
   String? _openedText;
@@ -57,6 +60,8 @@ class _PrivateLabPageState extends State<PrivateLabPage>
   }
 
   Future<void> _initialize() async {
+    if (_initializing || !mounted) return;
+    setState(()=>_initializing=true);
     final generation = _generation;
     try {
       if (!privateLabEnabled || kIsWeb || widget.room.client is! PrivateLabClient) {
@@ -110,6 +115,7 @@ class _PrivateLabPageState extends State<PrivateLabPage>
       final descriptor = await v.configuredDescriptor();
       if (descriptor != null && existing == null) throw StateError('Missing local device pins');
       if (!mounted || generation != _generation) { v.dispose(); return; }
+      _vault?.dispose();
       _store=localStore; _vault=v; _local=local; _peer=peer;
       _pinsRaw=existing; _pinsSlot=slot; _transport=transport;
       _gateway=PrivateGateway(vault:v,ledger:PrivateReplayLedger(localStore,account),
@@ -125,7 +131,7 @@ class _PrivateLabPageState extends State<PrivateLabPage>
       if (mounted && generation == _generation) {
         setState(()=>_status='Private unavailable. Check encryption, two verified devices, HTTPS and local storage.');
       }
-    }
+    } finally { if(mounted)setState(()=>_initializing=false); }
   }
 
   void _lock() {
@@ -134,6 +140,7 @@ class _PrivateLabPageState extends State<PrivateLabPage>
     _key.clear(); _password.clear(); _message.clear();
     _openedText=null;
     _rotatePanel=false; _showKey=false;
+    _pendingFile=null;
     _salt.clear();
     final file=_openedFile;
     _openedFile=null;
@@ -249,8 +256,27 @@ class _PrivateLabPageState extends State<PrivateLabPage>
     await _refreshTimeline(generation);
   });
 
+  // Picker runs while locked. On mobile the system activity can pause the
+  // app. Keep only the selected source handle in memory after returning;
+  // never read bytes or send until the user unlocks again explicitly.
+  Future<void> _chooseFile() async {
+    if(_busy || !_ready)return;
+    _lock();
+    setState(()=>_busy=true);
+    try {
+      final file=await openFile();
+      if(!mounted || file==null)return;
+      setState((){
+        _pendingFile=file;
+        _status='File selected. Unlock Private and explicitly send the file.';
+      });
+    } catch (_) {
+      if(mounted)setState(()=>_status='Private file selection failed.');
+    } finally { if(mounted)setState(()=>_busy=false); }
+  }
+
   Future<void> _sendFile() => _run((generation) async {
-    final file=await openFile();
+    final file=_pendingFile;
     if(file==null)return;
     _check(generation);
     if(await file.length()>PrivateGateway.maxMediaBytes-4096) {
@@ -260,7 +286,7 @@ class _PrivateLabPageState extends State<PrivateLabPage>
     await _gateway!.sendAttachment(file.openRead(),PrivateFileInfo(
       file.name,file.mimeType ?? 'application/octet-stream'));
     _check(generation);
-    setState(()=>_status='Private encrypted attachment sent.');
+    setState((){_pendingFile=null;_status='Private encrypted attachment sent.';});
     await _refreshTimeline(generation);
   });
 
@@ -293,7 +319,23 @@ class _PrivateLabPageState extends State<PrivateLabPage>
   Future<void> _export() => _run((generation) async {
     final file=_openedFile;
     if(file==null)return;
-    // Export deliberately limited to native desktop save dialog.
+    // Android export uses an explicit system save dialog with bounded
+    // plaintext bytes; neither the app nor the peer initiates this.
+    if(Platform.isAndroid){
+      final bytes=await file.readForExplicitExport();
+      try{
+        _check(generation);
+        // File is already fully authenticated. Lock before handing the
+        // explicitly requested export to the OS; the buffer is wiped later.
+        _lock();
+        final location=await FilePicker.saveFile(fileName:'private-export.bin',
+          bytes:bytes,mimeType:'application/octet-stream');
+        if(mounted)setState(()=>_status=location==null?
+          'Export cancelled. Private remains locked.':'Explicit export completed. Private remains locked.');
+      }finally{bytes.fillRange(0,bytes.length,0);}
+      return;
+    }
+    // iOS export remains disabled until its native picker/temp behavior is tested.
     if(!(Platform.isLinux||Platform.isMacOS||Platform.isWindows)){
       throw StateError('Explicit export not enabled on this platform');
     }
@@ -323,7 +365,7 @@ class _PrivateLabPageState extends State<PrivateLabPage>
         const Text('EXPERIMENTAL — use disposable accounts only. No Private secret exchange.'),
         const SizedBox(height:8),
         Text(_status),
-        if(!_ready && !_busy) OutlinedButton(onPressed:()=>unawaited(_initialize()),child:const Text('Retry checks')),
+        if(!_ready && !_busy && !_initializing) OutlinedButton(onPressed:()=>unawaited(_initialize()),child:const Text('Retry checks')),
         if(_ready && !unlocked)...[
           Text('Peer: '+_peer!.userId+' / '+_peer!.deviceId),
           Text('Verified Matrix Ed25519: '+_peer!.ed25519),
@@ -341,6 +383,7 @@ class _PrivateLabPageState extends State<PrivateLabPage>
           if(!_configured && _mode!=PrivateMode.password)
             OutlinedButton(onPressed:_busy?null:()=>_key.text=base64Url.encode(PrivateDescriptor.newKey()),child:const Text('Generate local key (not shared by app)')),
           if(_mode!=PrivateMode.key) _secretField(_password,'Shared password'),
+          if(_pendingFile!=null) const Text('A source file is selected; it will not be read before unlock.'),
           FilledButton(onPressed:_busy?null:()=>unawaited(_unlock()),child:Text(_configured?'Unlock':'Activate Private')),
           const Text('Private credentials are not remembered. Unlock is checked locally; first setup cannot prove that the peer entered the same secret.'),
         ],
@@ -349,12 +392,17 @@ class _PrivateLabPageState extends State<PrivateLabPage>
             enableIMEPersonalizedLearning:false,maxLines:4,
             decoration:const InputDecoration(labelText:'Private text (not saved as draft)')),
           FilledButton(onPressed:_busy?null:()=>unawaited(_send()),child:const Text('Send Private text')),
-          OutlinedButton(onPressed:_busy?null:()=>unawaited(_sendFile()),child:const Text('Send Private file (16 MiB ciphertext limit)')),
+          OutlinedButton(onPressed:_busy?null:()=>unawaited(_chooseFile()),child:const Text('Choose Private file (locks session)')),
+          if(_pendingFile!=null)...[
+            const Text('A source file is selected.'),
+            FilledButton(onPressed:_busy?null:()=>unawaited(_sendFile()),child:const Text('Send selected Private file (16 MiB limit)')),
+            OutlinedButton(onPressed:_busy?null:()=>setState(()=>_pendingFile=null),child:const Text('Forget selected file')),
+          ],
           OutlinedButton(onPressed:_busy?null:()=>unawaited(_run(_refreshTimeline)),child:const Text('Refresh encrypted events')),
           if(_openedText!=null) Text(_openedText!),
           if(_openedFile!=null)...[
             Text('Verified file: '+_openedFile!.info.name+' ('+_openedFile!.length.toString()+' bytes)'),
-            if(!kIsWeb && (Platform.isLinux||Platform.isMacOS||Platform.isWindows))
+            if(!kIsWeb && (Platform.isAndroid||Platform.isLinux||Platform.isMacOS||Platform.isWindows))
               OutlinedButton(onPressed:_busy?null:()=>unawaited(_export()),child:const Text('Export decrypted file explicitly')),
           ],
           OutlinedButton(onPressed:_busy?null:()=>setState((){
@@ -377,7 +425,7 @@ class _PrivateLabPageState extends State<PrivateLabPage>
             onTap:_busy?null:()=>unawaited(_openEvent(event)),
           )),
         ],
-        if(_busy)const LinearProgressIndicator(),
+        if(_busy||_initializing)const LinearProgressIndicator(),
       ])),
     );
   }

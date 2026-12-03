@@ -188,6 +188,27 @@ final class NativeVerifiedFile {
     await for (final _ in _plaintext()) {}
   }
 
+  /// Only for an explicit bounded native export. Authenticate the entire
+  /// spool first, then collect the verified bytes. Caller owns the buffer
+  /// and must wipe it after the OS save operation. Not a preview API.
+  Future<Uint8List> readForExplicitExport({int limit=16*1024*1024}) async {
+    if(limit<0 || limit>16*1024*1024 || length>limit) {
+      throw StateError('Private export exceeds memory limit');
+    }
+    await _verify();
+    final result=Uint8List(length);
+    var offset=0;
+    try{
+      await for(final part in _plaintext()){
+        if(offset+part.length>result.length)throw StateError('Private export length changed');
+        result.setRange(offset,offset+part.length,part);
+        offset+=part.length;
+      }
+      if(_disposed || offset!=length)throw StateError('Private export incomplete or locked');
+      return result;
+    }catch(_){_wipe(result);rethrow;}
+  }
+
   /// Explicit export only; never overwrite existing files. A cancelled
   /// export deletes the newly created output when possible. A crash during
   /// explicit plaintext export may leave a partial user-authorized output.

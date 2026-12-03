@@ -36,6 +36,12 @@ configurations.all {
 // signing. Production release signing remains unchanged.
 val matrixchatCandidate = System.getenv("MATRIXCHAT_CANDIDATE_BUILD") == "true"
 val matrixchatSignedPreview = System.getenv("MATRIXCHAT_SIGNED_PREVIEW") == "true"
+val matrixchatPrivateLab = System.getenv("MATRIXCHAT_PRIVATE_LAB_BUILD") == "true"
+require(!matrixchatPrivateLab || matrixchatCandidate) { "Private Lab requires isolated candidate signing" }
+val privateLabDefine = (project.findProperty("dart-defines") as? String).orEmpty().split(",").filter { it.isNotEmpty() }.any {
+    String(java.util.Base64.getDecoder().decode(it), Charsets.UTF_8) == "MATRIXCHAT_PRIVATE_LAB=true"
+}
+require(privateLabDefine == matrixchatPrivateLab) { "Private Lab Dart flag and Android identity must match" }
 require(!matrixchatCandidate || !matrixchatSignedPreview) { "Select one MatrixChat build identity" }
 
 android {
@@ -85,10 +91,12 @@ android {
 
     defaultConfig {
         applicationId = when {
+            matrixchatPrivateLab -> "com.msmsofts.matrixchat.private.lab"
             matrixchatSignedPreview -> "com.msmsofts.matrixchat.preview"
             matrixchatCandidate -> "com.msmsofts.matrixchat.candidate"
             else -> "chat.fluffy.fluffychat"
         }
+        manifestPlaceholders["matrixchatAppLabel"] = if (matrixchatPrivateLab) "MatrixChat Private Lab" else "MatrixChat"
         minSdk = flutter.minSdkVersion
         targetSdk = flutter.targetSdkVersion
         versionCode = flutter.versionCode
