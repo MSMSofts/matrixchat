@@ -86,5 +86,6 @@ jobs:
           flutter pub get
           flutter analyze
           flutter test
+          flutter test --dart-define=MATRIXCHAT_PRIVATE_LAB=true
       - name: Verify root dependency lock
         run: flutter pub get --enforce-lockfile

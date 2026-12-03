@@ -291,8 +291,10 @@ final class PrivateLabClient extends Client {
 
   @override
   Future<Uri> uploadContent(
-    Uint8List file, {String? filename, String? contentType},
-  ) async {
+    Uint8List file, {
+    String? filename,
+    String? contentType,
+  }) async {
     if (privateLabEnabled) throw StateError('Ordinary media uploads disabled in Private Lab');
     return super.uploadContent(file,filename:filename,contentType:contentType);
   }

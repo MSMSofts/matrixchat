@@ -28,7 +28,7 @@ final class PrivateSqlCipherStore implements PrivateLocalStore {
     if (slot.startsWith('private-v1.')) {
       final row = jsonDecode(value);
       if (row is! Map || row.containsKey('root') || row.keys.any((k) =>
-          !['v','account','room','epoch','mode','salt'].contains(k))) {
+          !['v','account','room','epoch','mode','salt','check'].contains(k))) {
         throw StateError('Private credential persistence prohibited in account DB');
       }
     } else if (slot.startsWith('private-pins-v1.')) {

@@ -41,6 +41,7 @@ class _PrivateLabPageState extends State<PrivateLabPage>
   PrivateDevicePin? _local, _peer;
   String? _pinsRaw, _pinsSlot;
   bool _ready = false, _configured = false, _confirmed = false, _busy = false;
+  bool _rotatePanel = false, _showKey = false;
   int _generation = 0;
   String _status = 'Initializing local Private workspace...';
   String? _openedText;
@@ -132,6 +133,8 @@ class _PrivateLabPageState extends State<PrivateLabPage>
     _vault?.lock();
     _key.clear(); _password.clear(); _message.clear();
     _openedText=null;
+    _rotatePanel=false; _showKey=false;
+    _salt.clear();
     final file=_openedFile;
     _openedFile=null;
     if (file!=null) unawaited(file.dispose().catchError((Object _){ }));
@@ -191,6 +194,7 @@ class _PrivateLabPageState extends State<PrivateLabPage>
         roomId:widget.room.id,epoch:_epoch.text.trim(),mode:_mode,
         salt:base64Url.decode(_salt.text.trim())):null;
       _key.clear();_password.clear();
+      _showKey=false;
       await _transport!.currentEvidence();
       _check(generation);
       if(_pinsRaw==null){
@@ -210,6 +214,7 @@ class _PrivateLabPageState extends State<PrivateLabPage>
       _check(generation);
       setState((){
         _configured=true;
+        _rotatePanel=false;
         _status='Private active. Standard Matrix encryption is mandatory.';
         _salt.clear();
       });
@@ -301,8 +306,10 @@ class _PrivateLabPageState extends State<PrivateLabPage>
   });
 
   Widget _secretField(TextEditingController controller,String label) => TextField(
-    controller:controller,obscureText:true,autocorrect:false,enableSuggestions:false,
-    enableIMEPersonalizedLearning:false,decoration:InputDecoration(labelText:label),
+    controller:controller,obscureText:controller!=_key || !_showKey,autocorrect:false,enableSuggestions:false,
+    enableIMEPersonalizedLearning:false,decoration:InputDecoration(labelText:label,
+      suffixIcon:controller==_key?IconButton(onPressed:()=>setState(()=>_showKey=!_showKey),
+        icon:Icon(_showKey?Icons.visibility_off:Icons.visibility)):null),
   );
 
   @override
@@ -335,7 +342,7 @@ class _PrivateLabPageState extends State<PrivateLabPage>
             OutlinedButton(onPressed:_busy?null:()=>_key.text=base64Url.encode(PrivateDescriptor.newKey()),child:const Text('Generate local key (not shared by app)')),
           if(_mode!=PrivateMode.key) _secretField(_password,'Shared password'),
           FilledButton(onPressed:_busy?null:()=>unawaited(_unlock()),child:Text(_configured?'Unlock':'Activate Private')),
-          const Text('Private credentials are not remembered by this lab. A wrong secret cannot be verified without authenticated content.'),
+          const Text('Private credentials are not remembered. Unlock is checked locally; first setup cannot prove that the peer entered the same secret.'),
         ],
         if(unlocked)...[
           TextField(controller:_message,autocorrect:false,enableSuggestions:false,
@@ -349,6 +356,18 @@ class _PrivateLabPageState extends State<PrivateLabPage>
             Text('Verified file: '+_openedFile!.info.name+' ('+_openedFile!.length.toString()+' bytes)'),
             if(!kIsWeb && (Platform.isLinux||Platform.isMacOS||Platform.isWindows))
               OutlinedButton(onPressed:_busy?null:()=>unawaited(_export()),child:const Text('Export decrypted file explicitly')),
+          ],
+          OutlinedButton(onPressed:_busy?null:()=>setState((){
+            _rotatePanel=!_rotatePanel; _key.clear(); _password.clear();
+            _showKey=false; _salt.clear(); _epoch.clear();
+          }),child:const Text('Rotate shared key manually')),
+          if(_rotatePanel)...[
+            const Text('Enter a new epoch, salt and credentials agreed outside Matrix. Previous epoch will no longer be readable in this lab.'),
+            TextField(controller:_epoch,decoration:const InputDecoration(labelText:'New epoch')),
+            TextField(controller:_salt,decoration:const InputDecoration(labelText:'New shared salt (base64url)')),
+            if(_mode!=PrivateMode.password) _secretField(_key,'New shared key'),
+            if(_mode!=PrivateMode.key) _secretField(_password,'New shared password'),
+            FilledButton(onPressed:_busy?null:()=>unawaited(_unlock(rotate:true)),child:const Text('Replace local key epoch')),
           ],
           const Divider(),
           ..._events.map((event)=>ListTile(

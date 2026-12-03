@@ -73,6 +73,7 @@ final class PrivateKeyVault {
   ) async {
     if (_disposed || _busy) throw StateError('Private vault unavailable');
     if (d.roomId != roomId) throw ArgumentError('Wrong Private room');
+    if (rotate && !unlocked) throw StateError('Unlock current Private key before rotation');
     lock();
     _busy = true;
     final generation = _generation;
@@ -87,6 +88,11 @@ final class PrivateKeyVault {
         throw StateError('Rotation requires a new epoch');
       }
       next = await PrivateSession.unlock(d, key: key, password: password);
+      final checkId = _random(32);
+      final check = await next._seal(
+        Uint8List.fromList(utf8.encode('MCP1 local unlock check')),
+        PrivateSender(accountId, 'local-vault'), 'vault-check', checkId, 0,
+      );
       final root = remember
           ? Uint8List.fromList(await next._root.extractBytes()) : null;
       late final String value;
@@ -95,6 +101,7 @@ final class PrivateKeyVault {
           'v': 1, 'account': accountId, 'room': roomId,
           'epoch': d.epoch, 'mode': d.mode.name,
           'salt': base64Url.encode(d._salt),
+          'check': base64Url.encode(_cat([checkId,check])),
           if (root != null) 'root': base64Url.encode(root),
         });
       } finally {
@@ -123,6 +130,7 @@ final class PrivateKeyVault {
         decoded['v'] != 1 || decoded['account'] != accountId ||
         decoded['room'] != roomId || decoded['epoch'] is! String ||
         decoded['mode'] is! String || decoded['salt'] is! String ||
+        decoded['check'] is! String ||
         (decoded.containsKey('root') && decoded['root'] is! String)) {
       throw StateError('Invalid local Private binding');
     }
@@ -180,6 +188,20 @@ final class PrivateKeyVault {
       } else {
         next = await PrivateSession.unlock(d, key: key, password: password);
       }
+      // Local authentication only: never send this record, hash or a
+      // password-verification request over the network. The encrypted
+      // check can permit offline guessing if local storage is compromised.
+      final check = base64Url.decode(row['check'] as String);
+      if (check.length != 32 + 68 + utf8.encode('MCP1 local unlock check').length) {
+        throw StateError('Invalid local unlock record');
+      }
+      final plain = await next._open(check.sublist(32),
+        PrivateSender(accountId,'local-vault'),'vault-check',check.sublist(0,32),0);
+      try {
+        if (utf8.decode(plain) != 'MCP1 local unlock check') {
+          throw StateError('Private credential authentication failed');
+        }
+      } finally { _wipe(plain); }
       if (_disposed || generation != _generation || await store.read(_slot) != raw ||
           _disposed || generation != _generation) {
         throw StateError('Private vault changed during unlock');

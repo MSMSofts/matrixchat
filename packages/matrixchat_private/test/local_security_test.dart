@@ -73,6 +73,9 @@ void main() {
     await expectLater(restarted.session.openText(wire, a), throwsA(anything));
     restarted.lock();
     await expectLater(restarted.unlock(useRememberedKey: true), throwsStateError);
+    await expectLater(restarted.rotate(descriptor('three'),key:key), throwsStateError);
+    await expectLater(restarted.unlock(key: Uint8List(32)), throwsA(anything));
+    expect(restarted.unlocked,isFalse);
     await restarted.unlock(key: key);
     restarted.dispose();
     v.dispose();
