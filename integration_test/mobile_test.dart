@@ -11,15 +11,21 @@ import 'flows/basic_messaging.dart';
 import 'flows/chat_flows.dart';
 import 'flows/login_and_chat_backup.dart';
 import 'flows/multi_account.dart';
+import 'utils/fluffy_chat_tester.dart';
 
 void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();
 
-  group('FluffyChat Integration Tests', () {
-    testWidgets('Login and logout flow', loginAndChatBackup);
-    testWidgets('Basic Messaging', basicMessaging);
-    testWidgets('Multi-Account', multiAccount);
-    testWidgets('Archive chats', archiveChats);
-    testWidgets('Final logout', finalLogout);
+  // These flows deliberately share accounts, recovery keys and room state.
+  // Keep them in one widget-test zone and start the application only once.
+  // Restarting main() between flows leaves old SDK sync tasks alive and can
+  // attribute asynchronous logout errors to a previously completed test.
+  testWidgets('MatrixChat complete session journey', (tester) async {
+    await tester.startFluffyChatTest();
+    await loginAndChatBackup(tester);
+    await basicMessaging(tester);
+    await multiAccount(tester);
+    await archiveChats(tester);
+    await finalLogout(tester);
   });
 }

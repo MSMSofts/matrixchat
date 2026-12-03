@@ -12,7 +12,7 @@ import '../utils/fluffy_chat_tester.dart';
 import 'auth_flows.dart';
 
 Future<void> archiveChats(WidgetTester widgetTester) =>
-    widgetTester.startFluffyChatTest().then((tester) => tester._archiveChats());
+    FluffyChatTester(widgetTester)._archiveChats();
 
 extension ChatFlows on FluffyChatTester {
   static const String groupChatName = 'Test Group 01';

@@ -10,9 +10,7 @@ import '../utils/fluffy_chat_tester.dart';
 import 'auth_flows.dart';
 import 'chat_flows.dart';
 
-Future<void> basicMessaging(WidgetTester widgetTester) => widgetTester
-    .startFluffyChatTest()
-    .then((tester) => tester._basicMessaging());
+Future<void> basicMessaging(WidgetTester widgetTester) => FluffyChatTester(widgetTester)._basicMessaging();
 
 extension on FluffyChatTester {
   Future<void> _basicMessaging() async {
