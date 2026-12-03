@@ -1,5 +1,6 @@
 // SPDX-FileCopyrightText: 2026 MatrixChat contributors
 // SPDX-License-Identifier: AGPL-3.0-or-later
+import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 import 'package:matrixchat_private/matrixchat_private.dart';
@@ -18,10 +19,20 @@ final class MemoryStore implements PrivateLocalStore {
   }
 }
 
-final class FakeTransport implements PrivateMatrixTransport {
+final class FakeTransport implements PrivateMatrixMediaTransport {
   FakeTransport(this.evidence);
   PrivateRoomEvidence evidence;
   Map<String, Object>? sent;
+  Uint8List? opaque;
+  @override
+  Future<PrivateMediaReference> uploadEncryptedPrivateMedia(Uint8List bytes) async {
+    opaque = Uint8List.fromList(bytes);
+    return PrivateMediaReference(mxc: Uri.parse('mxc://example.org/cipher'),
+      matrixKey: base64Url.encode(Uint8List(32)), matrixIv: base64.encode(Uint8List(16)),
+      matrixSha256: base64.encode(Uint8List(32)));
+  }
+  @override
+  Future<Uint8List> downloadEncryptedPrivateMedia(PrivateMediaReference reference, int expectedLength) async => Uint8List.fromList(opaque!);
   @override
   Future<PrivateRoomEvidence> currentEvidence() async => evidence;
   @override
@@ -144,4 +155,30 @@ void main() {
       await root.delete(recursive: true);
     }
   });
+  test('gateway attachment binds opaque media, encrypted filename and replay ID', () async {
+    final store = MemoryStore();
+    final v = PrivateKeyVault(store: store, accountId: account, roomId: room);
+    await v.activate(descriptor(), key: key);
+    final transport = FakeTransport(evidence());
+    final g = PrivateGateway(vault: v, ledger: PrivateReplayLedger(store, account),
+      transport: transport, localUserId: alice, peerUserId: bob,
+      localDeviceId: 'A', peerDeviceId: 'B');
+    final raw = utf8.encode('very secret attachment');
+    await g.sendAttachment(Stream.value(raw), PrivateFileInfo('secret.pdf','application/pdf'));
+    final event = transport.sent!;
+    expect(event.toString(), isNot(contains('secret.pdf')));
+    expect(latin1.decode(transport.opaque!), isNot(contains('very secret attachment')));
+    final file = await g.receiveAttachment(authenticatedEvidence: evidence(),
+      wasMatrixEncrypted: true, eventId: r'$file', content: event, stage: MemoryPrivateStage());
+    expect(file.info.name,'secret.pdf');
+    expect(file.bytes,raw);
+    file.destroy();
+    await expectLater(g.receiveAttachment(authenticatedEvidence: evidence(),
+      wasMatrixEncrypted: true,eventId:r'$replay',content:event,stage:MemoryPrivateStage()),throwsStateError);
+    transport.opaque![40] ^= 1;
+    await expectLater(g.receiveAttachment(authenticatedEvidence:evidence(),
+      wasMatrixEncrypted:true,eventId:r'$file',content:event,stage:MemoryPrivateStage()),throwsFormatException);
+    v.dispose();
+  });
+
 }
