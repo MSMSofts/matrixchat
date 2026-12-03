@@ -26,3 +26,11 @@ P3: Separate encrypted two-person Private room/composer, default locked on every
 P4: Negative end-to-end network-capture tests (no secrets/plaintext), Matrix SDK hooks, offline/retry/crash, concurrency and replay tests, cross-device deterministic vectors, native key-store lifecycle, independent security audit and release approval. Core is experimental until gates pass. No migration of existing messages.
 
 Sources: user-provided CryptoPro v5.2.12+5212 main.dart (_deriveStrongKeys, CRP3, CRS2), secure_vault_engine.dart, encrypted_temp_stage.dart. Architecture adapted, no claim of format compatibility or prior audit. Argon2id RFC 9106; cryptography 2.9.0 documented APIs.
+
+## P2/P3 experimental implementation (local foundation)
+
+- PrivateKeyVault uses a local authenticated store contract with atomic CAS, per-account and room namespace, lock generation checks, explicit rotation, optional remembered derived root only (never save password). No deactivation that silently enables standard messaging. Production persistence adapter and device-authenticated unlock still required.
+- PrivateReplayLedger records authenticated object ID against a Matrix event ID using atomic CAS; same-event rereads permitted; storage failures propagate. Persistent production adapter still required; test-only memory store is not for deployment.
+- NativePrivateStage is ciphertext-only ephemeral AES-GCM spool (fresh random key, authenticated record indices and final count/length), inspired by CryptoPro encrypted_temp_stage.dart. Full re-verification before explicit export, no replacement of existing destination. No implicit preview or plaintext cache. Requires an app-private directory, lifecycle disposal and crash scavenger; explicit plaintext exports can leave partial files on process crash. No promise of secure deletion.
+- PrivateGateway implements a strict text-only transport boundary with two fixed verified device IDs, room algorithm/membership checks, no plaintext on the transport interface, fixed placeholder and replay ledger. It is not yet a real Matrix SDK adapter. File event binding, SDK verification provenance, global no-downgrade policy, production UI, native secure-storage persistence, device lifecycle and audit remain gating work. No changes to existing app or release.
+

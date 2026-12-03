@@ -8,6 +8,9 @@ import 'dart:typed_data';
 
 import 'package:cryptography/cryptography.dart';
 
+part 'src/local_vault.dart';
+part 'src/private_gateway.dart';
+
 enum PrivateMode { password, key, keyAndPassword }
 
 Uint8List _random(int n) {
