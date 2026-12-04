@@ -214,7 +214,7 @@ void main() {
         eventId: authenticatedText.eventId,
         content: authenticatedText.content,
       );
-      expect(openedText.text, secretText);
+      expect(openedText, secretText);
 
       final fileBytes = Uint8List.fromList([0, 1, 2, 127, 128, 255, 13, 10]);
       final fileEventId = await gatewayAlice.sendAttachment(

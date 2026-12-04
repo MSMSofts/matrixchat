@@ -91,7 +91,7 @@ jobs:
           dart pub get
           dart analyze
           dart test --reporter expanded
-          dart test --reporter expanded --define=MATRIXCHAT_PRIVATE_LAB=true
+          dart --define=MATRIXCHAT_PRIVATE_LAB=true test --reporter expanded
   private-ui:
     runs-on: ubuntu-latest
     timeout-minutes: 30
