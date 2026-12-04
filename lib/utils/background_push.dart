@@ -235,7 +235,7 @@ class BackgroundPush {
               currentPusher.data.additionalProperties['default_payload']
                       is Map &&
                   (currentPusher.data.additionalProperties['default_payload']
-                      as Map)['client_name'] ==
+                          as Map)['client_name'] ==
                       client.clientName),
     )) {
       Logs().i('[Push] Pusher already set for ${client.deviceID}');

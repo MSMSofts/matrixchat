@@ -128,11 +128,7 @@ class ChatPage extends StatelessWidget {
 
 /// Do not construct the ordinary composer while the local policy is unknown.
 class _RoomModePage extends StatefulWidget {
-  const _RoomModePage({
-    super.key,
-    required this.room,
-    required this.ordinary,
-  });
+  const _RoomModePage({super.key, required this.room, required this.ordinary});
 
   final Room room;
   final Widget Function(VoidCallback) ordinary;
