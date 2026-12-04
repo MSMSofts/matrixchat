@@ -75,12 +75,13 @@ Both local and peer Matrix Ed25519 device keys are displayed for identity checki
 - Private UI: default and lab-define test runs passed.
 - HTTP boundary regression uses a recording mock client to verify that ordinary room sends, ordinary encrypted timeline events, stickers, call invites and generic file uploads are rejected before HTTP in lab mode; it also checks normal-build delegation.
 - The isolated APK build and v2 signature/application-ID/SHA256 checks passed on an earlier lab snapshot. The current commit's APK and clean-emulator install/launch smoke are being re-run after the verification-code changes.
-- The emulator smoke proves install and initial process startup only. It is not a two-device Matrix test or a security audit.
+- A live two-client Matrix E2EE test is now wired into the Android integration workflow. It uses two disposable accounts, one device per user, a real encrypted DM, local pin setup, wrong-code rejection, encrypted text and attachment round-trips, and checks that raw encrypted events do not expose the plaintext, filename or PSK. Its first CI result is pending. The test marks test device keys locally as directly verified; it does not simulate the human Matrix SAS ceremony.
+- The emulator smoke proves install and initial process startup only. Neither CI test is a physical two-phone test or a security audit.
 
 ## Remaining production gates
 
-1. Complete the current clean Android emulator install/launch smoke on the latest commit.
-2. Run a real two-device test with disposable Matrix accounts and a test room: compare device pins and Private codes out of band, send Persian/Unicode text, send files, restart/lock both devices, verify wrong-code and wrong-device rejection, and rotate epochs.
+1. Complete the latest clean Android emulator build/install/launch and independent Python vector CI jobs.
+2. Pass the new live two-client Matrix E2EE text/media integration test, then repeat on two physical Android devices with human Matrix SAS verification and a genuinely out-of-band Private code comparison.
 3. Capture network traffic and inspect homeserver-visible event/media content to verify that no Private PSK, password, verification code, filename or plaintext crosses the Matrix boundary.
 4. Review all app entry points and Matrix state/metadata APIs. The current lab guard is specifically for ordinary timeline sends and generic media uploads; it does not hide or disable Matrix metadata.
 5. Obtain an independent cryptographic/protocol security audit and release approval.
