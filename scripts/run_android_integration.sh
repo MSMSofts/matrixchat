@@ -11,6 +11,7 @@ collect() {
   timeout 15s adb devices -l > integration-diagnostics/devices.txt 2>&1 || true
   timeout 15s adb shell getprop sys.boot_completed > integration-diagnostics/boot.txt 2>&1 || true
   timeout 15s adb shell pidof chat.fluffy.fluffychat > integration-diagnostics/process.txt 2>&1 || true
+  timeout 15s adb shell pidof com.msmsofts.matrixchat.private.lab > integration-diagnostics/private-process.txt 2>&1 || true
   printf '%s\n' "$result" > integration-diagnostics/exit-code.txt
   exit "$result"
 }
