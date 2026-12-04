@@ -98,6 +98,7 @@ final class PrivateGateway {
   }
 
   Future<String> sendText(String text) async {
+    _requirePeerConfirmation();
     if (utf8.encode(text).length > maxWireTextBytes) {
       throw ArgumentError('Private text exceeds event budget');
     }
@@ -121,6 +122,7 @@ final class PrivateGateway {
     required String eventId,
     required Map<String, Object?> content,
   }) async {
+    _requirePeerConfirmation();
     if (!wasMatrixEncrypted || content['msgtype'] != 'm.text' ||
         content['body'] != placeholder || content[eventField] is! String ||
         content.keys.any((key) => !['msgtype', 'body', eventField].contains(key))) {
@@ -145,6 +147,7 @@ final class PrivateGateway {
   Future<String> sendAttachment(
     Stream<List<int>> source, PrivateFileInfo info,
   ) async {
+    _requirePeerConfirmation();
     final t = transport;
     if (t is! PrivateMatrixMediaTransport) {
       throw StateError('Private media transport unavailable');
@@ -196,6 +199,7 @@ final class PrivateGateway {
   }) async {
     final guardedStage = _ReplayStage<T>(stage);
     try {
+      _requirePeerConfirmation();
       final t = transport;
       if (t is! PrivateMatrixMediaTransport || !wasMatrixEncrypted ||
           content['msgtype'] != 'm.text' || content['body'] != placeholder ||
