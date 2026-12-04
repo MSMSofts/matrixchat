@@ -65,3 +65,7 @@ Four public, fixed fixtures were generated outside the Dart implementation using
 ### SDK HTTP boundary regression
 
 A recording mock HTTP client now checks that ordinary room messages, ordinary encrypted events, stickers, call invites and generic file uploads are rejected before any HTTP request when the lab flag is active. The same test also checks normal-build delegation to the actual SDK send API. This is a targeted network-boundary regression, not packet capture or a live Matrix E2E test. Matrix state and to-device endpoints are not claimed to be covered by this test.
+
+### Android install/launch smoke test and dependency pinning
+
+The Private Lab Android CI job now installs the signed experimental APK into a clean API 34 x86_64 emulator, launches its main activity, waits for the app process, and checks for AndroidRuntime fatal exceptions. Runner/emulator/logcat diagnostics are retained separately. This proves install and initial process startup only; it does not simulate two logged-in Matrix devices or prove encrypted send/receive. The core cryptography test package uses a committed pub lockfile; root application dependency lock remains committed. Bridge/UI package-specific test jobs still resolve their test-only dependencies independently.
