@@ -21,6 +21,10 @@ on:
       - 'tools/verify_private_vectors.py'
       - 'tools/private_vectors_requirements.txt'
       - 'integration_test/private_matrix_e2e_test.dart'
+      - 'scripts/run_android_integration.sh'
+      - 'scripts/prepare_integration_test.sh'
+      - 'integration_test/data/integration_users.env'
+      - 'integration_test/data/environment_constants.dart'
   pull_request:
     paths:
       - 'packages/matrixchat_private/**'
