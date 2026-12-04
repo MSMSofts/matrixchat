@@ -200,6 +200,8 @@ void main() {
       final rawTextJson = jsonEncode(rawTextEvent?.content ?? {});
       expect(rawTextJson, isNot(contains(secretText)));
       expect(rawTextJson, isNot(contains(base64Url.encode(key))));
+      expect(rawTextJson, isNot(contains(base64Url.encode(salt))));
+      expect(rawTextJson, isNot(contains(codeAlice)));
       final authenticatedText = await transportBob.authenticateEvent(textEvent);
       final openedText = await gatewayBob.receiveText(
         authenticatedEvidence: authenticatedText.evidence,
@@ -220,6 +222,8 @@ void main() {
       final rawFileJson = jsonEncode(rawFileEvent?.content ?? {});
       expect(rawFileJson, isNot(contains('گزارش-محرمانه.bin')));
       expect(rawFileJson, isNot(contains(base64Url.encode(key))));
+      expect(rawFileJson, isNot(contains(base64Url.encode(salt))));
+      expect(rawFileJson, isNot(contains(codeAlice)));
       final authenticatedFile = await transportBob.authenticateEvent(fileEvent);
       receivedFile = await gatewayBob.receiveAttachment<VerifiedPrivateFile>(
         authenticatedEvidence: authenticatedFile.evidence,
