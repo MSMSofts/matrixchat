@@ -38,6 +38,7 @@ on:
       - 'scripts/smoke_private_lab_android.sh'
       - 'tools/verify_private_vectors.py'
       - 'tools/private_vectors_requirements.txt'
+      - 'integration_test/private_matrix_e2e_test.dart'
   workflow_dispatch:
 permissions:
   contents: read
