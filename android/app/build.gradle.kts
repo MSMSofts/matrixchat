@@ -110,6 +110,7 @@ android {
             matrixchatPrivateLab -> "MatrixChat Private Lab"
             else -> "MatrixChat"
         }
+        manifestPlaceholders["matrixchatFcmEnabled"] = file("google-services.json").exists().toString()
         minSdk = flutter.minSdkVersion
         targetSdk = flutter.targetSdkVersion
         versionCode = flutter.versionCode

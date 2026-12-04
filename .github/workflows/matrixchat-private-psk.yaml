@@ -165,7 +165,7 @@ jobs:
       - run: flutter pub get --enforce-lockfile
       - name: Validate root app
         run: |
-          dart format lib/ test/ --set-exit-if-changed
+          dart format lib/ test/ --set-exit-if-changed || { git diff -- lib/ test/; exit 1; }
           dart run license_checker check-licenses -c licenses.yaml --problematic
           flutter analyze
           dart run golden_screenshot:download_apple_fonts
@@ -174,7 +174,7 @@ jobs:
         run: |
           args=(--dart-define=MATRIXCHAT_PRIVATE_LAB=true)
           if [[ "$MATRIXCHAT_PRIVATE_MIXED_BUILD" == true ]]; then
-            args+=(--dart-define=MATRIXCHAT_PRIVATE_MIXED=true --dart-define=MATRIXCHAT_PUSH_APP_ID=com.msmsofts.matrixchat.mixed.lab --build-number=3581)
+            args+=(--dart-define=MATRIXCHAT_PRIVATE_MIXED=true --dart-define=MATRIXCHAT_PUSH_APP_ID=com.msmsofts.matrixchat.mixed.lab --build-number="$((3581 + GITHUB_RUN_NUMBER))")
           fi
           flutter build apk --release --target-platform android-arm,android-arm64,android-x64 "${args[@]}"
           git diff --exit-code pubspec.lock

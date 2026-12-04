@@ -33,3 +33,7 @@ Next implementation gates:
 ## Phase 2 experimental mixed mode
 
 Compile both MATRIXCHAT_PRIVATE_LAB=true and MATRIXCHAT_PRIVATE_MIXED=true for mixed mode. The normal and original Lab builds keep their previous behavior. The mixed mode restores ordinary room routing, opt-in on encrypted direct chats, local sticky activation, room-scoped send/metadata gates and explicit attachment/voice upload leases. Notification content and notification actions remain globally restricted in Lab builds. In-flight activation coordination is process-local; other isolates, SDK queues, account switching, stale draft data, profile uploads and every RTC path still require review. Do not publish as stable until CI, physical devices, migration and external review pass.
+
+## Current mixed preview implementation
+
+The mixed preview now opts in per encrypted direct room, routes existing ordinary rooms to the ordinary UI, scopes ordinary sends and explicit file/voice operations, and hides push content and action replies in Lab builds. The original Lab mode and RC.2 are unchanged. The mixed package is distinct; previous Android sandbox data is not automatically migrated. The boundary test with both Dart flags passed in the first mixed CI run, but this is not physical-device evidence. See rc3-push-provisioning.md for owner-gated FCM and persistent signing. Full CI, retry and SDK queue paths, RTC, unscoped profile media and cross-isolate behavior remain release blockers.

@@ -230,7 +230,13 @@ class BackgroundPush {
           currentPusher.data.url.toString() == gatewayUrl &&
           currentPusher.data.format == pusherFormat &&
           currentPusher.data.additionalProperties['data_message'] ==
-              pusherDataMessageFormat,
+              pusherDataMessageFormat &&
+          (!privateMixedEnabled ||
+              currentPusher.data.additionalProperties['default_payload']
+                      is Map &&
+                  (currentPusher.data.additionalProperties['default_payload']
+                      as Map)['client_name'] ==
+                      client.clientName),
     )) {
       Logs().i('[Push] Pusher already set for ${client.deviceID}');
       return true;

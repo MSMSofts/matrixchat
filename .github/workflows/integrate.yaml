@@ -31,7 +31,8 @@ jobs:
       - name: Check if pubspec.lock is up to date
         run: git diff --exit-code pubspec.lock
       - name: Check formatting
-        run: dart format lib/ test/ --set-exit-if-changed
+        run: |
+          dart format lib/ test/ --set-exit-if-changed || { git diff -- lib/ test/; exit 1; }
       - name: Check license compliance
         run: dart run license_checker check-licenses -c licenses.yaml --problematic
       - name: Check for unused translations

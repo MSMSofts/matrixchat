@@ -42,7 +42,8 @@ class SettingsNotificationsController extends State<SettingsNotifications> {
           'It receives push tokens and delivery metadata.',
       initialText: AppSettings.pushNotificationsGatewayUrl.value,
       hintText: 'https://your-gateway.example/_matrix/push/v1/notify',
-      validator: (value) => ServiceEndpointPolicy.permitsPushGateway(value.trim())
+      validator: (value) =>
+          ServiceEndpointPolicy.permitsPushGateway(value.trim())
           ? null
           : 'Enter an authorized HTTPS Matrix push endpoint.',
     );
