@@ -84,14 +84,14 @@ void main() {
 
       await alice.login(
         LoginType.mLoginPassword,
-        identifier: AuthenticationUserIdentifier(user: user1Name),
-        password: user1Pw,
+        identifier: AuthenticationUserIdentifier(user: privateUser1Name),
+        password: privateUser1Pw,
         initialDeviceDisplayName: 'Private E2E Alice',
       );
       await bob.login(
         LoginType.mLoginPassword,
-        identifier: AuthenticationUserIdentifier(user: user2Name),
-        password: user2Pw,
+        identifier: AuthenticationUserIdentifier(user: privateUser2Name),
+        password: privateUser2Pw,
         initialDeviceDisplayName: 'Private E2E Bob',
       );
 
