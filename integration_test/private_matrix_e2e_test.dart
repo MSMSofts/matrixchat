@@ -9,6 +9,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
 import 'package:matrix/matrix.dart';
 import 'package:matrixchat_private/matrixchat_private.dart';
+import 'package:matrixchat_private/native_stage.dart';
 import 'package:matrixchat_private_matrix/matrixchat_private_matrix.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
