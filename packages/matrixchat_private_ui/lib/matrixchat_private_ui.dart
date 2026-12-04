@@ -229,6 +229,7 @@ class _PrivateLabPageState extends State<PrivateLabPage>
       _check(generation);
       setState((){
         _verificationCode=verificationCode;
+        _peerVerificationCode.clear();
         _fingerprintConfirmed=false;
         _configured=true;
         _rotatePanel=false;
@@ -414,7 +415,7 @@ class _PrivateLabPageState extends State<PrivateLabPage>
           if(_mode!=PrivateMode.key) _secretField(_password,'Shared password'),
           if(_pendingFile!=null) const Text('A source file is selected; it will not be read before unlock.'),
           FilledButton(onPressed:_busy?null:()=>unawaited(_unlock()),child:Text(_configured?'Unlock':'Activate Private')),
-          const Text('Private credentials are not remembered. Unlock is checked locally; first setup cannot prove that the peer entered the same secret.'),
+          const Text('Private credentials are not remembered. Compare the local verification code with the peer out of band before any Private action; a mismatch blocks sending and decryption.'),
         ],
         if(unlocked)...[
           if(_verificationCode!=null)...[
