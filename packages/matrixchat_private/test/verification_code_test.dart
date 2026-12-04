@@ -18,7 +18,29 @@ void main() {
       b=await PrivateSession.unlock(descriptor,key:Uint8List.fromList(key));
       c=await PrivateSession.unlock(descriptor,key:other);
       final code=await a.verificationCode();
-      expect(code, matches(RegExp(r'^[0-9A-F]{6}(-[0-9A-F]{6}){3}$')));
+      expect(code, '1F54C7-A3CA39-DA1844-393C97');
+      expect(code, matches(RegExp(r'^[0-9A-F]{6}(-[0-9A-F]{6}){3}
+      expect(await b.verificationCode(),code);
+      expect(await c.verificationCode(),isNot(code));
+    } finally {
+      a?.close();b?.close();c?.close();
+    }
+  });
+
+  test('verification code changes with epoch and is unavailable after lock', () async {
+    final salt=Uint8List(16), key=Uint8List(32);
+    final a=await PrivateSession.unlock(PrivateDescriptor(
+      roomId:'!verify:example.org',epoch:'v1',mode:PrivateMode.key,salt:salt),key:key);
+    final b=await PrivateSession.unlock(PrivateDescriptor(
+      roomId:'!verify:example.org',epoch:'v2',mode:PrivateMode.key,salt:salt),key:key);
+    try {
+      expect(await a.verificationCode(),isNot(await b.verificationCode()));
+      a.close();
+      await expectLater(a.verificationCode(),throwsStateError);
+    } finally { b.close(); }
+  });
+}
+)));
       expect(await b.verificationCode(),code);
       expect(await c.verificationCode(),isNot(code));
     } finally {

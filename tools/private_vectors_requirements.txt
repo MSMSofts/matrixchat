@@ -1,0 +1,4 @@
+# SPDX-FileCopyrightText: 2026 MatrixChat contributors
+# SPDX-License-Identifier: AGPL-3.0-or-later
+argon2-cffi==25.1.0
+cryptography==46.0.4
