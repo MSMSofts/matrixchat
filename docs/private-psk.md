@@ -61,3 +61,7 @@ Selecting a source file locks Private first, then holds only the XFile reference
 ### Independent cryptographic known-answer tests
 
 Four public, fixed fixtures were generated outside the Dart implementation using Python cryptography HKDF-SHA256/AES-GCM, argon2-cffi Argon2id v19 and libsodium XChaCha20-Poly1305-IETF. Tests verify all three credential modes, Persian/Unicode text, binary file bytes, metadata, device binding and final-record tampering. Fixture nonces are deterministic solely for public tests; production randomness is unchanged. Passing these tests would confirm cross-implementation decoding, not constitute a protocol audit or actual two-device network test.
+
+### SDK HTTP boundary regression
+
+A recording mock HTTP client now checks that ordinary room messages, ordinary encrypted events, stickers, call invites and generic file uploads are rejected before any HTTP request when the lab flag is active. The same test also checks normal-build delegation to the actual SDK send API. This is a targeted network-boundary regression, not packet capture or a live Matrix E2E test. Matrix state and to-device endpoints are not claimed to be covered by this test.
