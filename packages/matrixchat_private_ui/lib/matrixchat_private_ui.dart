@@ -34,6 +34,7 @@ class _PrivateLabPageState extends State<PrivateLabPage>
   final _salt = TextEditingController();
   final _epoch = TextEditingController(text:'v1');
   final _message = TextEditingController();
+  final _peerVerificationCode = TextEditingController();
   PrivateMode _mode = PrivateMode.keyAndPassword;
   PrivateKeyVault? _vault;
   PrivateSqlCipherStore? _store;
@@ -143,6 +144,7 @@ class _PrivateLabPageState extends State<PrivateLabPage>
     _openedText=null;
     _rotatePanel=false; _showKey=false;
     _pendingFile=null;
+    _peerVerificationCode.clear();
     _fingerprintConfirmed=false;
     _verificationCode=null;
     _salt.clear();
@@ -171,7 +173,7 @@ class _PrivateLabPageState extends State<PrivateLabPage>
     final file=_openedFile;
     if(file!=null) unawaited(file.dispose().catchError((Object _){ }));
     _timeline?.cancelSubscriptions();
-    _key.dispose();_password.dispose();_salt.dispose();_epoch.dispose();_message.dispose();
+    _key.dispose();_password.dispose();_salt.dispose();_epoch.dispose();_message.dispose();_peerVerificationCode.dispose();
     super.dispose();
   }
 
@@ -253,6 +255,19 @@ class _PrivateLabPageState extends State<PrivateLabPage>
       (e.type==EventTypes.Encrypted ||
        MatrixPrivateTransport.isPrivateEventContent(e.content))).take(100).toList());
   }
+
+  Future<void> _confirmPeer() => _run((generation) async {
+    setState(()=>_fingerprintConfirmed=false);
+    try {
+      await _gateway!.confirmPeerVerificationCode(_peerVerificationCode.text);
+      _check(generation);
+      setState(()=>_fingerprintConfirmed=true);
+      setState(()=>_status='Private verification code matches. Private actions are enabled.');
+    } catch (_) {
+      _check(generation);
+      setState(()=>_status='Verification codes do not match. Do not send or decrypt. Check the agreed credentials or rotate to a new epoch.');
+    }
+  });
 
   Future<void> _send() => _run((generation) async {
     if(!_fingerprintConfirmed)throw StateError('Compare the Private verification code out of band first');
@@ -405,8 +420,11 @@ class _PrivateLabPageState extends State<PrivateLabPage>
           if(_verificationCode!=null)...[
             const Text('Private verification code (local only; never send it in Matrix):'),
             SelectableText(_verificationCode!,style:Theme.of(context).textTheme.titleLarge),
-            CheckboxListTile(value:_fingerprintConfirmed,onChanged:(v)=>setState(()=>_fingerprintConfirmed=v??false),
-              title:const Text('I compared this code with the peer over a trusted separate channel; both codes match.')),
+            TextField(controller:_peerVerificationCode,autocorrect:false,enableSuggestions:false,
+              textCapitalization:TextCapitalization.characters,maxLength:27,
+              decoration:const InputDecoration(labelText:'Peer verification code (enter out-of-band code)')),
+            FilledButton(onPressed:_busy?null:()=>unawaited(_confirmPeer()),
+              child:const Text('Verify peer code locally')),
           ],
           TextField(controller:_message,autocorrect:false,enableSuggestions:false,
             enableIMEPersonalizedLearning:false,maxLines:4,

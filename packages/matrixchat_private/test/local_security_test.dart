@@ -96,6 +96,7 @@ void main() {
     final g = PrivateGateway(vault: v, ledger: PrivateReplayLedger(store, account),
       transport: transport, localUserId: alice, peerUserId: bob,
       localDeviceId: 'A', peerDeviceId: 'B');
+    await g.confirmPeerVerificationCode(await v.session.verificationCode());
     await g.sendText('TOP SECRET');
     final wire = transport.sent!;
     expect(wire.toString(), isNot(contains('TOP SECRET')));
@@ -158,6 +159,26 @@ void main() {
       await root.delete(recursive: true);
     }
   });
+  test('gateway requires matching out-of-band code and does not retain it across lock', () async {
+    final store = MemoryStore();
+    final v = PrivateKeyVault(store: store, accountId: account, roomId: room);
+    await v.activate(descriptor(), key: key);
+    final transport = FakeTransport(evidence());
+    final g = PrivateGateway(vault: v, ledger: PrivateReplayLedger(store, account),
+      transport: transport, localUserId: alice, peerUserId: bob,
+      localDeviceId: 'A', peerDeviceId: 'B');
+    await expectLater(g.sendText('must stay local'), throwsStateError);
+    await expectLater(g.confirmPeerVerificationCode('000000-000000-000000-000000'), throwsStateError);
+    await expectLater(g.sendText('must stay local'), throwsStateError);
+    expect(transport.sent, isNull);
+    await g.confirmPeerVerificationCode((await v.session.verificationCode()).toLowerCase());
+    await g.sendText('verified');
+    expect(transport.sent, isNotNull);
+    v.lock();
+    await v.unlock(key:key);
+    await expectLater(g.sendText('must stay local again'), throwsStateError);
+    v.dispose();
+  });
   test('gateway attachment binds opaque media, encrypted filename and replay ID', () async {
     final store = MemoryStore();
     final v = PrivateKeyVault(store: store, accountId: account, roomId: room);
@@ -166,6 +187,7 @@ void main() {
     final g = PrivateGateway(vault: v, ledger: PrivateReplayLedger(store, account),
       transport: transport, localUserId: alice, peerUserId: bob,
       localDeviceId: 'A', peerDeviceId: 'B');
+    await g.confirmPeerVerificationCode(await v.session.verificationCode());
     final raw = utf8.encode('very secret attachment');
     await g.sendAttachment(Stream.value(raw), PrivateFileInfo('secret.pdf','application/pdf'));
     final event = transport.sent!;
