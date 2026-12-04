@@ -41,13 +41,17 @@ final class MatrixPrivateTransport implements PrivateMatrixMediaTransport {
 
   void _requireRoom() {
     final server = _client.baseUri;
+    const allowLocalTestHttp = bool.fromEnvironment('MATRIXCHAT_ALLOW_LOCAL_TEST_HTTP');
+    final localTestHttp = allowLocalTestHttp && server != null &&
+        server.scheme == 'http' &&
+        const {'localhost', '127.0.0.1', '10.0.2.2'}.contains(server.host);
     if (!privateLabEnabled || _client is! PrivateLabClient ||
         _client.userID != local.userId || _client.deviceID != local.deviceId ||
         !_client.isLogged() || !_client.encryptionEnabled ||
         _client.getRoomById(room.id) != room ||
         room.encryptionAlgorithm != _algorithm ||
         room.membership != Membership.join ||
-        server == null || server.scheme != 'https' || server.host.isEmpty ||
+        server == null || (server.scheme != 'https' && !localTestHttp) || server.host.isEmpty ||
         server.userInfo.isNotEmpty || server.hasQuery || server.hasFragment) {
       throw StateError('Private Matrix room unavailable');
     }
