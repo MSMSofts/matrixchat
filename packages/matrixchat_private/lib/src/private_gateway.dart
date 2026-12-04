@@ -156,33 +156,39 @@ final class PrivateGateway {
     final first = await t.currentEvidence();
     _verify(first, sending: true);
     final buffer = BytesBuilder();
-    await for (final record in session.sealAttachment(source, first.sender, info)) {
-      if (buffer.length + record.length > maxMediaBytes) {
-        throw ArgumentError('Private media exceeds transport budget');
-      }
-      buffer.add(record);
-    }
-    final opaque = buffer.takeBytes();
-    _verify(await t.currentEvidence(), sending: true);
-    if (!identical(vault.session, session)) throw StateError('Private session changed');
-    final media = await t.uploadEncryptedPrivateMedia(opaque);
-    final digest = await Sha256().hash(opaque);
-    final fileId = base64Url.encode(opaque.sublist(4, 36));
-    final pointer = Uint8List.fromList(utf8.encode(jsonEncode([
-      media.toJson(), fileId, base64Url.encode(digest.bytes), opaque.length,
-    ])));
+    Uint8List? opaque;
     try {
-      final id = _random(32);
-      final sealed = await session._seal(pointer, first.sender, 'file-pointer', id, 0);
-      final envelope = ['MCP1P', session.descriptor.epoch,
-        base64Url.encode(_cat([id, sealed]))].join('.');
+      await for (final record in session.sealAttachment(source, first.sender, info)) {
+        if (buffer.length + record.length > maxMediaBytes) {
+          throw ArgumentError('Private media exceeds transport budget');
+        }
+        buffer.add(record);
+      }
+      opaque = buffer.takeBytes();
       _verify(await t.currentEvidence(), sending: true);
       if (!identical(vault.session, session)) throw StateError('Private session changed');
-      return await t.sendEncryptedPrivateText({
-        'msgtype': 'm.text', 'body': placeholder, fileField: envelope,
-      });
+      final media = await t.uploadEncryptedPrivateMedia(opaque);
+      final digest = await Sha256().hash(opaque);
+      final fileId = base64Url.encode(opaque.sublist(4, 36));
+      final pointer = Uint8List.fromList(utf8.encode(jsonEncode([
+        media.toJson(), fileId, base64Url.encode(digest.bytes), opaque.length,
+      ])));
+      try {
+        final id = _random(32);
+        final sealed = await session._seal(pointer, first.sender, 'file-pointer', id, 0);
+        final envelope = ['MCP1P', session.descriptor.epoch,
+          base64Url.encode(_cat([id, sealed]))].join('.');
+        _verify(await t.currentEvidence(), sending: true);
+        if (!identical(vault.session, session)) throw StateError('Private session changed');
+        return await t.sendEncryptedPrivateText({
+          'msgtype': 'm.text', 'body': placeholder, fileField: envelope,
+        });
+      } finally {
+        _wipe(pointer);
+      }
     } finally {
-      _wipe(pointer);
+      buffer.clear();
+      if (opaque != null) _wipe(opaque);
     }
   }
 
@@ -245,23 +251,27 @@ final class PrivateGateway {
         _wipe(plain);
       }
       final opaque = await t.downloadEncryptedPrivateMedia(media, expectedLength);
-      if (opaque.length != expectedLength ||
-          ascii.decode(opaque.sublist(0,4)) != 'MCF1' ||
-          base64Url.encode(opaque.sublist(4,36)) != expectedId ||
-          base64Url.encode((await Sha256().hash(opaque)).bytes) != expectedHash) {
-        throw const FormatException('Private media digest mismatch');
+      try {
+        if (opaque.length != expectedLength ||
+            ascii.decode(opaque.sublist(0,4)) != 'MCF1' ||
+            base64Url.encode(opaque.sublist(4,36)) != expectedId ||
+            base64Url.encode((await Sha256().hash(opaque)).bytes) != expectedHash) {
+          throw const FormatException('Private media digest mismatch');
+        }
+        guardedStage.beforeCommit = (objectId) async {
+          if (objectId != expectedId) throw StateError('Private media ID mismatch');
+          _verify(await t.currentEvidence(), sending: true);
+          if (!identical(vault.session, session)) throw StateError('Private session changed');
+          await ledger.claim(descriptor: session.descriptor,
+            sender: authenticatedEvidence.sender, objectId: objectId, eventId: eventId);
+          if (!identical(vault.session, session)) throw StateError('Private session changed');
+        };
+        return await session.openAttachment(
+          Stream.value(opaque), authenticatedEvidence.sender, guardedStage,
+        );
+      } finally {
+        _wipe(opaque);
       }
-      guardedStage.beforeCommit = (objectId) async {
-        if (objectId != expectedId) throw StateError('Private media ID mismatch');
-        _verify(await t.currentEvidence(), sending: true);
-        if (!identical(vault.session, session)) throw StateError('Private session changed');
-        await ledger.claim(descriptor: session.descriptor,
-          sender: authenticatedEvidence.sender, objectId: objectId, eventId: eventId);
-        if (!identical(vault.session, session)) throw StateError('Private session changed');
-      };
-      return await session.openAttachment(
-        Stream.value(opaque), authenticatedEvidence.sender, guardedStage,
-      );
     } catch (_) {
       await guardedStage.abort();
       rethrow;

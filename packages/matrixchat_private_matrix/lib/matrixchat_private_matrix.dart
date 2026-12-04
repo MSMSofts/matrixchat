@@ -303,6 +303,69 @@ final class PrivateLabClient extends Client {
     return super.uploadContent(file,filename:filename,contentType:contentType);
   }
 
+  static const _privateLabToDeviceTypes = {
+    EventTypes.Encrypted,
+    'm.room_key_request',
+    'm.room_key.withheld',
+    'm.secret.request',
+    'm.secret.send',
+  };
+
+  @override
+  Future<String> setRoomStateWithKey(
+    String roomId, String eventType, String stateKey, Map<String, Object?> body,
+  ) async {
+    if (privateLabEnabled) {
+      final safeEncryptionState = eventType == 'm.room.encryption' &&
+          stateKey.isEmpty && body.length == 1 &&
+          body['algorithm'] == 'm.megolm.v1.aes-sha2';
+      if (!safeEncryptionState) throw StateError('Room state changes disabled in Private Lab');
+    }
+    return super.setRoomStateWithKey(roomId, eventType, stateKey, body);
+  }
+
+  @override
+  Future<void> setTyping(String userId, String roomId, bool typing, {int? timeout}) async {
+    if (privateLabEnabled) throw StateError('Typing indicators disabled in Private Lab');
+    return super.setTyping(userId, roomId, typing, timeout: timeout);
+  }
+
+  @override
+  Future<void> postReceipt(String roomId, ReceiptType receiptType, String eventId, {String? threadId}) async {
+    if (privateLabEnabled) throw StateError('Read receipts disabled in Private Lab');
+    return super.postReceipt(roomId, receiptType, eventId, threadId: threadId);
+  }
+
+  @override
+  Future<void> setReadMarker(String roomId, {String? mFullyRead, String? mRead, String? mReadPrivate}) async {
+    if (privateLabEnabled) throw StateError('Read markers disabled in Private Lab');
+    return super.setReadMarker(roomId, mFullyRead: mFullyRead, mRead: mRead, mReadPrivate: mReadPrivate);
+  }
+
+  @override
+  Future<void> setPresence(String userId, PresenceType presence, {String? statusMsg}) async {
+    if (privateLabEnabled) throw StateError('Explicit presence updates disabled in Private Lab');
+    return super.setPresence(userId, presence, statusMsg: statusMsg);
+  }
+
+  @override
+  Future<String?> redactEvent(String roomId, String eventId, String txnId, {String? reason}) async {
+    if (privateLabEnabled) throw StateError('Redactions disabled in Private Lab');
+    return super.redactEvent(roomId, eventId, txnId, reason: reason);
+  }
+
+  @override
+  Future<void> sendToDevice(
+    String eventType, String txnId, Map<String, Map<String, Map<String, dynamic>>> messages,
+  ) async {
+    if (privateLabEnabled &&
+        !_privateLabToDeviceTypes.contains(eventType) &&
+        !eventType.startsWith('m.key.verification.')) {
+      throw StateError('Non-Matrix-crypto to-device events disabled in Private Lab');
+    }
+    return super.sendToDevice(eventType, txnId, messages);
+  }
+
   Future<String> _sendPrivateOuter(
     String roomId, Map<String,Object?> body,
   ) async {
