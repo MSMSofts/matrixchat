@@ -33,6 +33,10 @@ on:
       - 'android/app/build.gradle.kts'
       - 'android/app/src/main/AndroidManifest.xml'
       - '.github/workflows/matrixchat-private-psk.yaml'
+      - 'docs/private-psk.md'
+      - 'scripts/smoke_private_lab_android.sh'
+      - 'tools/verify_private_vectors.py'
+      - 'tools/private_vectors_requirements.txt'
   workflow_dispatch:
 permissions:
   contents: read
