@@ -10,6 +10,15 @@ import 'package:test/test.dart';
 
 class _UnusedDatabase implements DatabaseApi {
   @override
+  Future<List<Never>> getToDeviceEventQueue() async => const <Never>[];
+
+  @override
+  Future<void> deleteFromToDeviceQueue(int id) async {}
+
+  @override
+  Future<void> insertIntoToDeviceQueue(String type, String txnId, String content) async {}
+
+  @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 

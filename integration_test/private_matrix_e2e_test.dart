@@ -62,6 +62,11 @@ Future<Event> _waitForEvent(Room room, Client client, String eventId) async {
   throw StateError('Timed out waiting for synced Matrix event $eventId');
 }
 
+int _privateTxnCounter = 0;
+
+String _privateTestTransactionId() =>
+    'private-e2e-${DateTime.now().microsecondsSinceEpoch}-${_privateTxnCounter++}';
+
 void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();
 
@@ -182,7 +187,7 @@ void main() {
       await gatewayBob.confirmPeerVerificationCode(codeAlice);
 
       await expectLater(
-        alice.sendMessage(roomId, EventTypes.Message, generateUniqueTransactionId(),
+        alice.sendMessage(roomId, EventTypes.Message, _privateTestTransactionId(),
           {'msgtype': 'm.text', 'body': 'plaintext fallback must be blocked'}),
         throwsStateError,
       );
