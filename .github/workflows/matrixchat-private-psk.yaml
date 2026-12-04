@@ -114,7 +114,8 @@ jobs:
           python3 -m venv "$RUNNER_TEMP/private-vectors-venv"
           "$RUNNER_TEMP/private-vectors-venv/bin/python" -m pip install --disable-pip-version-check -r tools/private_vectors_requirements.txt
       - name: Verify MCP1 and MCF1 vectors independently
-        run: "$RUNNER_TEMP/private-vectors-venv/bin/python" tools/verify_private_vectors.py packages/matrixchat_private/test/known_answer_test.dart
+        run: |
+          "$RUNNER_TEMP/private-vectors-venv/bin/python" tools/verify_private_vectors.py packages/matrixchat_private/test/known_answer_test.dart
   private-android:
     if: github.event_name == 'push' && github.ref == 'refs/heads/feature/private-psk'
     needs: [private-core, matrix-bridge, private-ui, independent-vectors]
