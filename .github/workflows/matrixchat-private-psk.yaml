@@ -165,7 +165,7 @@ jobs:
           test -n "$aapt"
           test -s dist-private/matrixchat-private-lab.apk
           "$apksigner" verify --verbose --print-certs dist-private/matrixchat-private-lab.apk
-          "$aapt" dump badging dist-private/matrixchat-private-lab.apk | grep -F "package: name='com.msmsofts.matrixchat.private.lab'
+          "$aapt" dump badging dist-private/matrixchat-private-lab.apk | grep -F "package: name='com.msmsofts.matrixchat.private.lab'"
           printf '%s\n' 'EXPERIMENTAL ONLY — NOT AUDITED. Disposable accounts and data only.' > dist-private/WARNING.txt
           printf '%s\n' 'Single universal APK for ARMv7, ARM64 and x86_64. Debug signing is ephemeral; a later build may require uninstalling this lab app first. Never use production accounts or sensitive data.' > dist-private/README.txt
           git rev-parse HEAD > dist-private/SOURCE.txt
