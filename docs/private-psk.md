@@ -1,77 +1,92 @@
 <!-- SPDX-FileCopyrightText: 2026 MatrixChat contributors -->
 <!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
 
-# MatrixChat Private — MCP1 / MCF1, experimental P1
+# MatrixChat Private — MCP1 / MCF1
 
-Status: disabled / not linked into MatrixChat application. A reviewable cryptographic foundation, not a production protocol approval. No existing Matrix security settings, room state, releases or send paths changed. New format, not a compatible CryptoPro CRP/CRS reader.
+## Current status
 
-## Threat model
+**Experimental Android-only Private Lab. Not production-approved and not publicly released.** The feature is isolated behind --dart-define=MATRIXCHAT_PRIVATE_LAB=true and a separate Android application ID, com.msmsofts.matrixchat.private.lab. Normal builds keep the flag off and continue using the existing Matrix SDK paths. The existing RC.2 release is unchanged.
 
-Both endpoints manually configure the same random 16-byte salt, epoch, mode, room ID and independently shared credential(s). No PSK, password, derived key, verifier, key fingerprint, or recovery material may travel over MatrixChat or be backed up by Matrix. No network or storage dependencies in the core. Public salts and epoch labels are not secrets. Never send setup material in the Matrix conversation. Matrix Olm/Megolm encryption, verified device identity and TLS remain mandatory. Additional content encryption, not direct peer-to-peer transport.
+This is an additional content-encryption layer over Matrix, not a direct socket-level P2P transport. Matrix homeservers still relay the encrypted events and media.
 
-Use a 32-byte CSPRNG key; password-only mode is vulnerable to offline guessing even with Argon2id. A length floor does not measure entropy. Prefer independently shared key plus strong passphrase. Fixed PSK has no independent forward secrecy or post-compromise recovery. A shared secret does not authenticate one holder against another; bind sender context to Matrix event and verified device identity. Server still sees timing, routing, and sizes. Endpoint compromise defeats this layer. Memory erasure is best effort in Dart.
+## Design intent and threat model
 
-## Fixed cryptographic profile
+Both participants manually configure the same random 16-byte salt, epoch, mode, room ID and credential(s). The Private PSK, password, derived root and verification code are never sent through Matrix or any Private network key-exchange operation. There is no Private key exchange protocol. Users exchange the credentials out of band using a method they trust.
 
-- Password bytes: exact UTF-8, no implicit normalization. Argon2id (RFC 9106 memory-constrained profile), 64 MiB, t=3, p=4, 32-byte output. KDF parameters fixed in code, never controlled by received record. Modes: password only, key only, key + password.
-- Root: HKDF-SHA256 with local descriptor salt; IKM is PSK, Argon2id output, or fixed-length concatenation (PSK first); info UTF-8 JSON array ["MCP1/root", roomId, epoch, mode.name].
-- Fresh random 32-byte object ID per text/file. Each record derives two independent 32-byte keys via HKDF-SHA256 with object ID as salt and UTF-8 JSON array ["MCP1", roomId, epoch, mode.name, Matrix sender, verified device ID, record type, padded base64url object ID, index, layer]. Same bytes as AAD. Inner AES-256-GCM (12-byte random nonce, 16-byte tag); outer XChaCha20-Poly1305 (24-byte random nonce, 16-byte tag). Outer plaintext is inner nonce + inner ciphertext + inner tag. Outer wire is nonce + ciphertext + tag; 68 bytes overhead. No private message or file key transmitted. Cascade is not a claim of doubled security; require external protocol review.
-- Text: MCP1.epoch.base64url(object ID || sealed record), strict canonical encoding. 64 KiB plaintext core limit; Matrix event limits require smaller integration limit accounting for both layers.
-- File: ASCII MCF1 + object ID, big-endian u32 ciphertext lengths and sealed records. Metadata index 0 contains encrypted UTF-8 JSON array [filename, media type]. Data records indexed 1..n, fixed 1 MiB chunks except last, max 4 GiB; final zero length marker followed by sealed 12-byte record (chunk count, total length high word, low word). Authenticated final record and strict EOF. Metadata/data/final separate key domains.
-- No provisional plaintext to UI or disk. Stage must be exclusive and transactional: add provisional bytes, commit only after full authentication, abort on exception. P1 bounded memory stage (16 MiB default, 64 MiB maximum); large receive needs encrypted native staging, not unbounded allocation or plaintext spool.
+Standard Matrix TLS and Olm/Megolm E2EE remain mandatory. Matrix's normal device verification and session/key distribution still occur. These are Matrix's existing protections, not an exchange of the Private PSK.
 
-## Required integration gates before feature is enabled
+The server can still observe room membership, device/session metadata, timing, routing, ciphertext and approximate media sizes. Receipts, presence, typing, room state and other Matrix metadata are not hidden by this content layer. The lab blocks ordinary timeline-message submission and generic media uploads, but does not claim that every Matrix state or metadata endpoint is disabled.
 
-P2: Native encrypted staging with authenticated final verification, safe explicit export and cleanup; isolate and resource limits; local-only OS key vault (no Matrix backup/export/sync, device lock and account separation); persistent anti-replay ledger keyed by room, epoch, sender, object ID and Matrix event ID, allowing same-event timeline rereads. Manual rotation/revocation and key loss UX. Native app lifecycle lock, no secret log or clipboard telemetry.
+Use a 32-byte CSPRNG key. Password-only mode remains vulnerable to offline guessing if an attacker obtains ciphertext or the local database; Argon2id increases the cost but does not create password entropy. Prefer a separately shared high-entropy key, optionally combined with a strong passphrase. A fixed PSK has no independent forward secrecy or post-compromise recovery. Endpoint compromise defeats this layer. Dart memory erasure is best effort.
 
-P3: Separate encrypted two-person Private room/composer, default locked on every device. Verify actual Matrix algorithm, current membership and device trust just before all sends; block on membership/trust change. Standard Matrix send path must never receive plaintext, previews, names or keys; use fixed placeholder and versioned namespaced ciphertext. No slash commands, replies, edits, forward/share, voice, location, stickers, drag/drop, notification previews or raw retry paths until independently guarded. Attachment uploads contain only opaque encrypted data, generic name/type, no thumbnails; encrypt metadata and bind media descriptor to authenticated envelope. SDK outer encryption required, no fallback on failure. Incoming Matrix events validate verified sender/device before decrypt; no unsolicited KDF work. Persistent draft/cache/index/log/notification paths must not retain Private plaintext. Ensure no downgrade by room name or remote state changes. Standard clients show opaque data. Multi-device, groups and Web disabled until separately validated.
+The format is a new MatrixChat format. It is not a compatible CryptoPro CRP/CRS reader, and the cascade of two AEAD algorithms is not a claim of doubled security.
 
-P4: Negative end-to-end network-capture tests (no secrets/plaintext), Matrix SDK hooks, offline/retry/crash, concurrency and replay tests, cross-device deterministic vectors, native key-store lifecycle, independent security audit and release approval. Core is experimental until gates pass. No migration of existing messages.
+## Cryptographic profile
 
-Sources: user-provided CryptoPro v5.2.12+5212 main.dart (_deriveStrongKeys, CRP3, CRS2), secure_vault_engine.dart, encrypted_temp_stage.dart. Architecture adapted, no claim of format compatibility or prior audit. Argon2id RFC 9106; cryptography 2.9.0 documented APIs.
+- Password bytes are exact UTF-8; no implicit normalization. Argon2id uses 64 MiB memory, three iterations, parallelism four and a 32-byte output. KDF parameters are fixed in code, never controlled by a received record.
+- Modes: password only, key only, key + password.
+- Root key: HKDF-SHA256 using the local descriptor salt. Input key material is the PSK, Argon2id output, or fixed-length concatenation (PSK first). Context is domain-separated by MCP1/root, room ID, epoch and mode.
+- Every text/file object has a fresh random 32-byte object ID. Each record derives independent AES and XChaCha keys through HKDF-SHA256, binding room, epoch, mode, Matrix sender, verified device, record type, object ID, index and layer into key derivation and AAD.
+- Inner protection: AES-256-GCM with a random 12-byte nonce and 16-byte tag. Outer Private protection: XChaCha20-Poly1305 with a random 24-byte nonce and 16-byte tag. The 68-byte record overhead is nonce/tag material. No Private key is transmitted.
+- Text wire format: MCP1.epoch.base64url(object ID || sealed record). Core plaintext limit is 64 KiB; the Matrix integration applies a smaller event budget.
+- Attachment format: MCF1 + object ID, big-endian u32 record lengths, authenticated encrypted metadata, 1 MiB chunks and an authenticated final record containing chunk count and total length. Strict EOF and order checks reject truncation, reordering and trailing data.
+- The initial Matrix media adapter has a 16 MiB ciphertext limit. The core file format and encrypted native spool can process larger streams, but the current Matrix transport does not.
+- The Matrix media key/IV/hash and MXC reference are themselves inside the Private-encrypted file pointer. Matrix then applies its normal encrypted-media layer to the Private ciphertext.
 
-## P2/P3 experimental implementation (local foundation)
+## Implemented components
 
-- PrivateKeyVault uses a local authenticated store contract with atomic CAS, per-account and room namespace, lock generation checks, explicit rotation, optional remembered derived root only (never save password). No deactivation that silently enables standard messaging. Production persistence adapter and device-authenticated unlock still required.
-- PrivateReplayLedger records authenticated object ID against a Matrix event ID using atomic CAS; same-event rereads permitted; storage failures propagate. Persistent production adapter still required; test-only memory store is not for deployment.
-- NativePrivateStage is ciphertext-only ephemeral AES-GCM spool (fresh random key, authenticated record indices and final count/length), inspired by CryptoPro encrypted_temp_stage.dart. Full re-verification before explicit export, no replacement of existing destination. No implicit preview or plaintext cache. Requires an app-private directory, lifecycle disposal and crash scavenger; explicit plaintext exports can leave partial files on process crash. No promise of secure deletion.
-- PrivateGateway implements a strict text-only transport boundary with two fixed verified device IDs, room algorithm/membership checks, no plaintext on the transport interface, fixed placeholder and replay ledger. It is not yet a real Matrix SDK adapter. File event binding, SDK verification provenance, global no-downgrade policy, production UI, native secure-storage persistence, device lifecycle and audit remain gating work. No changes to existing app or release.
+### Core and local vault
 
+- Standalone cryptographic core with no network dependency.
+- Local descriptor, lock generation checks, explicit epoch rotation and authenticated local unlock check.
+- UI does not remember the PSK or derived root; the user re-enters credentials after lock. The vault API has an explicit opt-in remembered-root path, but it is not exposed by the lab UI.
+- Local unlock check is stored in SQLCipher and is not sent to Matrix. A database compromise can permit offline guessing; high-entropy credentials are recommended.
+- PrivateReplayLedger binds an authenticated object ID to one Matrix event ID using atomic compare-and-set. Same-event timeline rereads are idempotent; reuse in another event is rejected. Storage errors fail closed.
 
-## P4 attachment transport boundary
+### Matrix SDK bridge
 
-The lab gateway now handles an authenticated private file pointer (MCP1P), in a distinct cryptographic domain from text. It encrypts the MXC URI, standard Matrix media key/IV/hash, MCF1 object ID, ciphertext digest and byte length. It completes and bounds the inner stream before upload, checks the digest and identity before receive, and claims the replay ledger before stage publication. Only the standard Matrix media credential travels; no Private key does. The media interface requires the real SDK adapter to apply and verify its own encryption. A fake transport verifies the no-plaintext boundary in tests; it is not proof of actual network behavior. For the initial buffer-based adapter, cap ciphertext at 16 MiB. The native spool remains able to process larger MCF1 streams independently; large Matrix transport requires a separately reviewed streaming adapter.
+- Separate adapter against Matrix SDK 18.0.0.
+- Requires exactly two joined Matrix users, exactly one locally verified/pinned device per user, a fresh membership/device-key check and m.megolm.v1.aes-sha2.
+- Outbound Private content is first protected by the Private core and then submitted only as a standard Matrix encrypted event. The adapter checks the resulting Megolm envelope and does not fall back to plaintext.
+- Inbound handling rechecks the original encrypted source, sender/device pin, inbound Megolm session and forwarding chain, then decrypts the original source again before passing content to the Private core.
+- Private media is uploaded only after the inner Private ciphertext exists; the Matrix media encryption layer is applied as well. Downloads use the configured HTTPS homeserver endpoint, authenticated requests, no redirects and strict byte limits.
 
-## P4 native Matrix SDK adapter (lab)
+### Isolated application integration
 
-A separate package matrixchat_private_matrix pins Matrix SDK 18.0.0. It requests a fresh full membership list and fresh device key query matching locally verified Curve25519/Ed25519 pins, allows exactly two joined users and one device each, and explicitly requires Megolm ciphertext before submitting m.room.encrypted. Its authenticated receive path checks original source and inbound session identity (no forwarded key chain) and decrypts the source again. The standard Matrix media layer is applied before generic upload, with authenticated HTTPS homeserver-only bounded downloads and no redirect. The SQLCipher CAS adapter refuses remembered derived keys in the Matrix account DB; only local descriptor/replay state persists. This avoids putting Private credentials in the SDK database or backups. The bridge is not yet attached to the main app. No claim of perfect server truth, race-free SDK membership, complete event provenance or actual E2E network tests; these remain production gates. The user must manually supply PSK/password outside Matrix. Web, multi-device, and groups remain excluded. A separate OS-only remembered-key adapter and native lifecycle/UI remain unfinished.
+- A native lab build routes room screens to PrivateLabPage; it does not expose the ordinary composer, drafts, link previews, share/forward actions or plaintext notifications for those rooms.
+- PrivateLabClient blocks ordinary timeline sends and generic media uploads before HTTP in lab builds. The dedicated adapter uses the explicitly validated encrypted send path. Standard Matrix to-device key distribution remains available for Matrix E2EE.
+- The lab uses the account's existing keyed SQLCipher database for local descriptor, device-pin and replay state. The PSK and derived root are not persisted by the UI.
+- App backgrounding/hidden state locks the Private session, clears credential controllers and drops opened file handles. Android screenshot protection and backup restrictions are inherited from the security-hardening base.
+- Selecting a file locks the session before opening the native picker. The selected file is not read or sent until the user unlocks again and confirms the peer code. Android export is explicit, bounded and uses the native save dialog; the destination is plaintext by user choice and OS/plugin copies cannot be guaranteed erased. iOS export is disabled.
+- Manual epoch rotation is available. The previous epoch is no longer readable in this lab after rotation; both users must agree on the new epoch and credentials out of band.
 
-## P5/P6 — isolated application lab integration
+### Out-of-band verification code
 
-A native build with --dart-define=MATRIXCHAT_PRIVATE_LAB=true routes all ChatPage rooms into a dedicated local Private page. It uses the actual account's already-keyed SQLCipher database, persists public descriptor and verified device pins, and requires manual credentials for every unlock. Native app background and disposal lock the session and delete in-memory file handles/spools. No normal composer, draft, automatic preview, clipboard action, or notification plaintext is created by the lab. PrivateLabClient blocks ordinary room sends and generic media uploads account-wide in lab builds; its bridge explicitly submits only validated m.room.encrypted payloads and standard-encrypted opaque media. Default production builds delegate existing SDK calls and do not enter the lab. Web is intentionally unsupported. Do not use valuable accounts or data; state event/other SDK pathways, all app entry points, mobile picker behavior, OS backups, screenshot protection, lifecycle races and actual two-device E2E behavior require separate validation. UI supports manual key setup, unlock, lock, send text/file, authenticated open and explicit desktop export. Key rotation UI, OS-backed remembered roots, secure-screen and mobile export are not complete. Release stays gated. Root app uses path dependencies with a locked cryptography version; independent packages are analyzed and tested in separate CI jobs rather than being analyzed with the wrong root package context.
+After every unlock, the app derives a 96-bit HMAC-SHA256 confirmation code from the Private root and room/epoch/mode context. It is displayed locally. Each participant enters the other participant's code, obtained through a trusted separate channel. The gateway compares it locally in constant time; no network request is made. Sending, receiving, attachment operations and export require confirmation for the exact currently-unlocked session. A wrong code clears confirmation. Locking or rotating invalidates it.
 
-### Local unlock authentication and rotation
+The code is a verifier, not a secret. Exposing it can enable offline guesses against weak passwords, so compare it privately. A mismatch means the PSK, password, salt, mode, room or epoch differs; do not send or decrypt. Rotate only after agreeing on new values out of band.
 
-A distinct vault-check AEAD record is stored only in local SQLCipher, with account scope as AAD. It verifies re-entered credentials without network traffic. It is not a network verifier and is never attached to a Matrix event; if a local database is compromised it can enable offline guessing, so high-entropy PSK remains recommended. The first setup still cannot confirm peer credential equality without authentic content. Manual rotation requires the current unlocked session and a new epoch, and the UI explicitly warns about loss of access to prior epochs. This changes the experimental local storage schema; old lab-only rows lacking the local check are rejected rather than silently migrated. Lab flag tests assert ordinary sends and media uploads fail before network calls. Device authentication and platform OS-backed remembered roots remain out of scope until independently reviewed; credentials are re-entered each time.
+Both local and peer Matrix Ed25519 device keys are displayed for identity checking. Matrix's local verified-device state and the adapter's fresh key query must also agree.
 
-### Native mobile selection, export, and isolated build
+## Verification completed
 
-Selecting a source file locks Private first, then holds only the XFile reference after the native picker returns; users must unlock and explicitly send. This avoids keeping an unlocked PSK across the picker activity. Source provider behavior is not yet verified on physical devices. Explicit Android export now uses bounded, fully authenticated in-memory plaintext and the native FilePicker save dialog, with buffer wipe and session lock; the user-selected destination is intentionally plaintext, and plugin/OS copies cannot be guaranteed erased. iOS export remains blocked pending native picker review. The existing Android manifest disables app backups and MainActivity uses FLAG_SECURE; these do not prevent every endpoint compromise or external camera. Native lab APK build is separate application ID com.msmsofts.matrixchat.private.lab and ephemeral debug signing, gated by the three lab test jobs, root analysis, license check and Flutter tests. SHA256/source evidence is included in the Actions artifact; no public GitHub Release is created. Production Android builds reject mismatched lab flag/identity. Independent protocol audit, real-device Matrix session/network evidence, full state-event and sharing policy review, mobile file picker behavior, and final release approval remain mandatory.
+- Core package: 22 tests passed on the latest completed core run, including independent known-answer vectors for all three credential modes, Unicode text, binary attachments and tamper rejection.
+- Matrix bridge: 3 tests passed.
+- Private UI: default and lab-define test runs passed.
+- HTTP boundary regression uses a recording mock client to verify that ordinary room sends, ordinary encrypted timeline events, stickers, call invites and generic file uploads are rejected before HTTP in lab mode; it also checks normal-build delegation.
+- The isolated APK build and v2 signature/application-ID/SHA256 checks passed on an earlier lab snapshot. The current commit's APK and clean-emulator install/launch smoke are being re-run after the verification-code changes.
+- The emulator smoke proves install and initial process startup only. It is not a two-device Matrix test or a security audit.
 
-### Independent cryptographic known-answer tests
+## Remaining production gates
 
-Four public, fixed fixtures were generated outside the Dart implementation using Python cryptography HKDF-SHA256/AES-GCM, argon2-cffi Argon2id v19 and libsodium XChaCha20-Poly1305-IETF. Tests verify all three credential modes, Persian/Unicode text, binary file bytes, metadata, device binding and final-record tampering. Fixture nonces are deterministic solely for public tests; production randomness is unchanged. Passing these tests would confirm cross-implementation decoding, not constitute a protocol audit or actual two-device network test.
+1. Complete the current clean Android emulator install/launch smoke on the latest commit.
+2. Run a real two-device test with disposable Matrix accounts and a test room: compare device pins and Private codes out of band, send Persian/Unicode text, send files, restart/lock both devices, verify wrong-code and wrong-device rejection, and rotate epochs.
+3. Capture network traffic and inspect homeserver-visible event/media content to verify that no Private PSK, password, verification code, filename or plaintext crosses the Matrix boundary.
+4. Review all app entry points and Matrix state/metadata APIs. The current lab guard is specifically for ordinary timeline sends and generic media uploads; it does not hide or disable Matrix metadata.
+5. Obtain an independent cryptographic/protocol security audit and release approval.
 
-### SDK HTTP boundary regression
+Not yet supported: iOS, Web, desktop, groups, multiple devices per participant, files above the current Matrix transport cap, OS-biometric unlock, and recovery of lost PSKs. Do not use valuable accounts or sensitive production data. No public GitHub Release is created by this branch.
 
-A recording mock HTTP client now checks that ordinary room messages, ordinary encrypted events, stickers, call invites and generic file uploads are rejected before any HTTP request when the lab flag is active. The same test also checks normal-build delegation to the actual SDK send API. This is a targeted network-boundary regression, not packet capture or a live Matrix E2E test. Matrix state and to-device endpoints are not claimed to be covered by this test.
+## Source and provenance
 
-### Android install/launch smoke test and dependency pinning
-
-The Private Lab Android CI job now installs the signed experimental APK into a clean API 34 x86_64 emulator, launches its main activity, waits for the app process, and checks for AndroidRuntime fatal exceptions. Runner/emulator/logcat diagnostics are retained separately. This proves install and initial process startup only; it does not simulate two logged-in Matrix devices or prove encrypted send/receive. The core cryptography test package uses a committed pub lockfile; root application dependency lock remains committed. Bridge/UI package-specific test jobs still resolve their test-only dependencies independently.
-
-### Out-of-band key confirmation code
-
-After every local unlock, the app derives a 96-bit HMAC-SHA256 confirmation code from the local Private root and room/epoch/mode context. It is displayed locally only and is never placed in Matrix event content or sent by the Private transport. Both participants should compare the code over a separate trusted channel before sending or decrypting. A mismatch means the PSK, password, salt, mode, room or epoch differs; do not send. The code is a verifier, not a secret, and exposing it can enable offline guessing against weak passwords, so compare it privately. Sending, opening and export are disabled until the user confirms a match. Both local and peer Matrix Ed25519 device fingerprints are also displayed for manual identity checks.
-
-The peer code is now checked by the cryptographic gateway itself, not just by a UI checkbox. Sending, receiving, and attachment operations require the exact currently-unlocked session object to have a successful local comparison; a wrong code clears confirmation, and locking or rotating the vault invalidates it. The peer code is entered manually and compared locally; no network request is made.
+Architecture was adapted from the user-provided CryptoPro v5.2.12+5212 main.dart (_deriveStrongKeys, CRP3, CRS2), secure_vault_engine.dart and encrypted_temp_stage.dart. There is no claim of format compatibility or inherited audit status. Argon2id profile follows RFC 9106; implementation uses the documented cryptography 2.9.0 APIs.
