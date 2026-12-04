@@ -62,8 +62,6 @@ dependencies:
   managed_configurations: ^1.2.0
   material_ui: 1.8.0
   matrix: ^18.0.0
-  matrixchat_private:
-    path: packages/matrixchat_private
   matrixchat_private_matrix:
     path: packages/matrixchat_private_matrix
   matrixchat_private_ui:

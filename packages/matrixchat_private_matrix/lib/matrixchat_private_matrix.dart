@@ -7,6 +7,8 @@ import 'package:http/http.dart' as http;
 import 'package:matrix/matrix.dart';
 import 'package:matrixchat_private/matrixchat_private.dart';
 
+export 'package:matrixchat_private/matrixchat_private.dart';
+
 /// Public device keys are pinned locally after interactive Matrix
 /// verification. Never construct a pin from an unverified remote event.
 final class PrivateDevicePin {
