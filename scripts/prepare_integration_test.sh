@@ -1,5 +1,7 @@
 #!/usr/bin/env bash
 
+set -euo pipefail
+
 # SPDX-FileCopyrightText: 2019-Present Christian Kußowski
 # SPDX-FileCopyrightText: 2019-Present Contributors to FluffyChat
 #
