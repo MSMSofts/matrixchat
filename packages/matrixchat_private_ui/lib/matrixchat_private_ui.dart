@@ -44,6 +44,8 @@ class _PrivateLabPageState extends State<PrivateLabPage>
   bool _ready = false, _configured = false, _confirmed = false, _busy = false;
   bool _rotatePanel = false, _showKey = false;
   bool _initializing = false;
+  bool _fingerprintConfirmed = false;
+  String? _verificationCode;
   XFile? _pendingFile;
   int _generation = 0;
   String _status = 'Initializing local Private workspace...';
@@ -141,6 +143,8 @@ class _PrivateLabPageState extends State<PrivateLabPage>
     _openedText=null;
     _rotatePanel=false; _showKey=false;
     _pendingFile=null;
+    _fingerprintConfirmed=false;
+    _verificationCode=null;
     _salt.clear();
     final file=_openedFile;
     _openedFile=null;
@@ -219,7 +223,11 @@ class _PrivateLabPageState extends State<PrivateLabPage>
         await v.unlock(key:key,password:password);
       }
       _check(generation);
+      final verificationCode=await v.session.verificationCode();
+      _check(generation);
       setState((){
+        _verificationCode=verificationCode;
+        _fingerprintConfirmed=false;
         _configured=true;
         _rotatePanel=false;
         _status='Private active. Standard Matrix encryption is mandatory.';
@@ -247,6 +255,7 @@ class _PrivateLabPageState extends State<PrivateLabPage>
   }
 
   Future<void> _send() => _run((generation) async {
+    if(!_fingerprintConfirmed)throw StateError('Compare the Private verification code out of band first');
     final text=_message.text;
     if(text.isEmpty)return;
     await _gateway!.sendText(text);
@@ -260,7 +269,7 @@ class _PrivateLabPageState extends State<PrivateLabPage>
   // app. Keep only the selected source handle in memory after returning;
   // never read bytes or send until the user unlocks again explicitly.
   Future<void> _chooseFile() async {
-    if(_busy || !_ready)return;
+    if(_busy || !_ready || !_fingerprintConfirmed)return;
     _lock();
     setState(()=>_busy=true);
     try {
@@ -276,6 +285,7 @@ class _PrivateLabPageState extends State<PrivateLabPage>
   }
 
   Future<void> _sendFile() => _run((generation) async {
+    if(!_fingerprintConfirmed)throw StateError('Compare the Private verification code out of band first');
     final file=_pendingFile;
     if(file==null)return;
     _check(generation);
@@ -291,6 +301,7 @@ class _PrivateLabPageState extends State<PrivateLabPage>
   });
 
   Future<void> _openEvent(Event event) => _run((generation) async {
+    if(!_fingerprintConfirmed)throw StateError('Compare the Private verification code out of band first');
     final prior=_openedFile;
     _openedFile=null;
     _openedText=null;
@@ -317,6 +328,7 @@ class _PrivateLabPageState extends State<PrivateLabPage>
   });
 
   Future<void> _export() => _run((generation) async {
+    if(!_fingerprintConfirmed)throw StateError('Private verification is not confirmed');
     final file=_openedFile;
     if(file==null)return;
     // Android export uses an explicit system save dialog with bounded
@@ -367,10 +379,12 @@ class _PrivateLabPageState extends State<PrivateLabPage>
         Text(_status),
         if(!_ready && !_busy && !_initializing) OutlinedButton(onPressed:()=>unawaited(_initialize()),child:const Text('Retry checks')),
         if(_ready && !unlocked)...[
+          Text('This device: '+_local!.userId+' / '+_local!.deviceId),
+          SelectableText('This device Ed25519: '+_local!.ed25519),
           Text('Peer: '+_peer!.userId+' / '+_peer!.deviceId),
-          Text('Verified Matrix Ed25519: '+_peer!.ed25519),
+          SelectableText('Peer Ed25519: '+_peer!.ed25519),
           CheckboxListTile(value:_confirmed,onChanged:_pinsRaw!=null?null:(v)=>setState(()=>_confirmed=v??false),
-            title:const Text('I confirmed both device identities and shared credentials outside Matrix.')),
+            title:const Text('I verified both Matrix device identities and exchanged the Private credentials outside Matrix.')),
           if(!_configured)...[
             DropdownButton<PrivateMode>(value:_mode,onChanged:_busy?null:(v){if(v!=null)setState(()=>_mode=v);},
               items:PrivateMode.values.map((m)=>DropdownMenuItem(value:m,child:Text(m.name))).toList()),
@@ -388,14 +402,20 @@ class _PrivateLabPageState extends State<PrivateLabPage>
           const Text('Private credentials are not remembered. Unlock is checked locally; first setup cannot prove that the peer entered the same secret.'),
         ],
         if(unlocked)...[
+          if(_verificationCode!=null)...[
+            const Text('Private verification code (local only; never send it in Matrix):'),
+            SelectableText(_verificationCode!,style:Theme.of(context).textTheme.titleLarge),
+            CheckboxListTile(value:_fingerprintConfirmed,onChanged:(v)=>setState(()=>_fingerprintConfirmed=v??false),
+              title:const Text('I compared this code with the peer over a trusted separate channel; both codes match.')),
+          ],
           TextField(controller:_message,autocorrect:false,enableSuggestions:false,
             enableIMEPersonalizedLearning:false,maxLines:4,
             decoration:const InputDecoration(labelText:'Private text (not saved as draft)')),
-          FilledButton(onPressed:_busy?null:()=>unawaited(_send()),child:const Text('Send Private text')),
-          OutlinedButton(onPressed:_busy?null:()=>unawaited(_chooseFile()),child:const Text('Choose Private file (locks session)')),
+          FilledButton(onPressed:_busy||!_fingerprintConfirmed?null:()=>unawaited(_send()),child:const Text('Send Private text')),
+          OutlinedButton(onPressed:_busy||!_fingerprintConfirmed?null:()=>unawaited(_chooseFile()),child:const Text('Choose Private file (locks session)')),
           if(_pendingFile!=null)...[
             const Text('A source file is selected.'),
-            FilledButton(onPressed:_busy?null:()=>unawaited(_sendFile()),child:const Text('Send selected Private file (16 MiB limit)')),
+            FilledButton(onPressed:_busy||!_fingerprintConfirmed?null:()=>unawaited(_sendFile()),child:const Text('Send selected Private file (16 MiB limit)')),
             OutlinedButton(onPressed:_busy?null:()=>setState(()=>_pendingFile=null),child:const Text('Forget selected file')),
           ],
           OutlinedButton(onPressed:_busy?null:()=>unawaited(_run(_refreshTimeline)),child:const Text('Refresh encrypted events')),
@@ -403,9 +423,9 @@ class _PrivateLabPageState extends State<PrivateLabPage>
           if(_openedFile!=null)...[
             Text('Verified file: '+_openedFile!.info.name+' ('+_openedFile!.length.toString()+' bytes)'),
             if(!kIsWeb && (Platform.isAndroid||Platform.isLinux||Platform.isMacOS||Platform.isWindows))
-              OutlinedButton(onPressed:_busy?null:()=>unawaited(_export()),child:const Text('Export decrypted file explicitly')),
+              OutlinedButton(onPressed:_busy||!_fingerprintConfirmed?null:()=>unawaited(_export()),child:const Text('Export decrypted file explicitly')),
           ],
-          OutlinedButton(onPressed:_busy?null:()=>setState((){
+          OutlinedButton(onPressed:_busy||!_fingerprintConfirmed?null:()=>setState((){
             _rotatePanel=!_rotatePanel; _key.clear(); _password.clear();
             _showKey=false; _salt.clear(); _epoch.clear();
           }),child:const Text('Rotate shared key manually')),
@@ -413,7 +433,9 @@ class _PrivateLabPageState extends State<PrivateLabPage>
             const Text('Enter a new epoch, salt and credentials agreed outside Matrix. Previous epoch will no longer be readable in this lab.'),
             TextField(controller:_epoch,decoration:const InputDecoration(labelText:'New epoch')),
             TextField(controller:_salt,decoration:const InputDecoration(labelText:'New shared salt (base64url)')),
+            OutlinedButton(onPressed:()=>_salt.text=base64Url.encode(PrivateDescriptor.newSalt()),child:const Text('Generate new local salt')),
             if(_mode!=PrivateMode.password) _secretField(_key,'New shared key'),
+            if(_mode!=PrivateMode.password) OutlinedButton(onPressed:()=>_key.text=base64Url.encode(PrivateDescriptor.newKey()),child:const Text('Generate new local key')),
             if(_mode!=PrivateMode.key) _secretField(_password,'New shared password'),
             FilledButton(onPressed:_busy?null:()=>unawaited(_unlock(rotate:true)),child:const Text('Replace local key epoch')),
           ],
@@ -422,7 +444,7 @@ class _PrivateLabPageState extends State<PrivateLabPage>
             leading:const Icon(Icons.lock_outline),
             title:Text(event.senderId),
             subtitle:Text(event.originServerTs.toLocal().toString()),
-            onTap:_busy?null:()=>unawaited(_openEvent(event)),
+            onTap:_busy||!_fingerprintConfirmed?null:()=>unawaited(_openEvent(event)),
           )),
         ],
         if(_busy||_initializing)const LinearProgressIndicator(),

@@ -69,3 +69,7 @@ A recording mock HTTP client now checks that ordinary room messages, ordinary en
 ### Android install/launch smoke test and dependency pinning
 
 The Private Lab Android CI job now installs the signed experimental APK into a clean API 34 x86_64 emulator, launches its main activity, waits for the app process, and checks for AndroidRuntime fatal exceptions. Runner/emulator/logcat diagnostics are retained separately. This proves install and initial process startup only; it does not simulate two logged-in Matrix devices or prove encrypted send/receive. The core cryptography test package uses a committed pub lockfile; root application dependency lock remains committed. Bridge/UI package-specific test jobs still resolve their test-only dependencies independently.
+
+### Out-of-band key confirmation code
+
+After every local unlock, the app derives a 96-bit HMAC-SHA256 confirmation code from the local Private root and room/epoch/mode context. It is displayed locally only and is never placed in Matrix event content or sent by the Private transport. Both participants should compare the code over a separate trusted channel before sending or decrypting. A mismatch means the PSK, password, salt, mode, room or epoch differs; do not send. The code is a verifier, not a secret, and exposing it can enable offline guessing against weak passwords, so compare it privately. Sending, opening and export are disabled until the user confirms a match. Both local and peer Matrix Ed25519 device fingerprints are also displayed for manual identity checks.

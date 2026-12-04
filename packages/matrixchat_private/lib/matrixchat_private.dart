@@ -132,6 +132,26 @@ final class PrivateSession {
     _closed = true;
     _root.destroy();
   }
+
+  /// Short local-only key confirmation authenticator. It is never attached
+  /// to Matrix events; users compare it over a trusted out-of-band channel.
+  /// Sharing this code permits offline guesses against weak credentials.
+  Future<String> verificationCode() async {
+    _requireOpen();
+    final mac = await Hmac.sha256().calculateMac(
+      utf8.encode(jsonEncode([
+        'MCP1/verification-code', descriptor.roomId,
+        descriptor.epoch, descriptor.mode.name,
+      ])),
+      secretKey: _root,
+    );
+    _requireOpen();
+    final hex = mac.bytes.map((b) => b.toRadixString(16).padLeft(2, '0'))
+      .join().substring(0, 24).toUpperCase();
+    return hex.substring(0, 6) + '-' + hex.substring(6, 12) + '-' +
+      hex.substring(12, 18) + '-' + hex.substring(18, 24);
+  }
+
   void _requireOpen() {
     if (_closed) throw StateError('Private session locked');
   }
