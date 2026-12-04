@@ -37,3 +37,7 @@ Compile both MATRIXCHAT_PRIVATE_LAB=true and MATRIXCHAT_PRIVATE_MIXED=true for m
 ## Current mixed preview implementation
 
 The mixed preview now opts in per encrypted direct room, routes existing ordinary rooms to the ordinary UI, scopes ordinary sends and explicit file/voice operations, and hides push content and action replies in Lab builds. The original Lab mode and RC.2 are unchanged. The mixed package is distinct; previous Android sandbox data is not automatically migrated. The boundary test with both Dart flags passed in the first mixed CI run, but this is not physical-device evidence. See rc3-push-provisioning.md for owner-gated FCM and persistent signing. Full CI, retry and SDK queue paths, RTC, unscoped profile media and cross-isolate behavior remain release blockers.
+
+## Mixed end-to-end regression
+
+The existing disposable Synapse/Android integration journey now compiles the mixed flags and exercises an ordinary encrypted room before and after a separate room's local Private activation. It also exercises ordinary attachment sending in addition to the existing Private text/media round trips and denial checks. These are test definitions, not proof of a passing run. Production credentials and real Firebase delivery are excluded.
