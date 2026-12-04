@@ -262,6 +262,7 @@ class _PrivateLabPageState extends State<PrivateLabPage>
     try {
       await _gateway!.confirmPeerVerificationCode(_peerVerificationCode.text);
       _check(generation);
+      _peerVerificationCode.clear();
       setState(()=>_fingerprintConfirmed=true);
       setState(()=>_status='Private verification code matches. Private actions are enabled.');
     } catch (_) {
@@ -420,7 +421,7 @@ class _PrivateLabPageState extends State<PrivateLabPage>
         if(unlocked)...[
           if(_verificationCode!=null)...[
             const Text('Private verification code (local only; never send it in Matrix):'),
-            SelectableText(_verificationCode!,style:Theme.of(context).textTheme.titleLarge),
+            Text(_verificationCode!,style:Theme.of(context).textTheme.titleLarge),
             TextField(controller:_peerVerificationCode,autocorrect:false,enableSuggestions:false,
               textCapitalization:TextCapitalization.characters,maxLength:27,
               decoration:const InputDecoration(labelText:'Peer verification code (enter out-of-band code)')),
