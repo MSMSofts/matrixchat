@@ -1,3 +1,4 @@
+import java.util.Base64
 import java.util.Properties
 import java.io.FileInputStream
 
@@ -39,7 +40,7 @@ val matrixchatSignedPreview = System.getenv("MATRIXCHAT_SIGNED_PREVIEW") == "tru
 val matrixchatPrivateLab = System.getenv("MATRIXCHAT_PRIVATE_LAB_BUILD") == "true"
 require(!matrixchatPrivateLab || matrixchatCandidate) { "Private Lab requires isolated candidate signing" }
 val privateLabDefine = (project.findProperty("dart-defines") as? String).orEmpty().split(",").filter { it.isNotEmpty() }.any {
-    String(java.util.Base64.getDecoder().decode(it), Charsets.UTF_8) == "MATRIXCHAT_PRIVATE_LAB=true"
+    String(Base64.getDecoder().decode(it), Charsets.UTF_8) == "MATRIXCHAT_PRIVATE_LAB=true"
 }
 require(privateLabDefine == matrixchatPrivateLab) { "Private Lab Dart flag and Android identity must match" }
 require(!matrixchatCandidate || !matrixchatSignedPreview) { "Select one MatrixChat build identity" }
