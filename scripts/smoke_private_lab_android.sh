@@ -8,7 +8,8 @@ PACKAGE="com.msmsofts.matrixchat.private.lab"
 DIAG="integration-diagnostics"
 mkdir -p "$DIAG"
 
-ANDROID_USER_HOME="$RUNNER_TEMP/matrixchat-private-android"
+RUNNER_TEMP_DIR="$(printenv RUNNER_TEMP || printf /tmp)"
+ANDROID_USER_HOME="$RUNNER_TEMP_DIR/matrixchat-private-android"
 export ANDROID_USER_HOME
 export ANDROID_EMULATOR_HOME="$ANDROID_USER_HOME"
 export ANDROID_AVD_HOME="$ANDROID_USER_HOME/avd"
@@ -37,8 +38,8 @@ if [[ ! -r /dev/kvm || ! -w /dev/kvm ]]; then
   exit 1
 fi
 
-SDK_ROOT="$ANDROID_SDK_ROOT"
-if [[ -z "$SDK_ROOT" ]]; then SDK_ROOT="$ANDROID_HOME"; fi
+SDK_ROOT="$(printenv ANDROID_SDK_ROOT || true)"
+if [[ -z "$SDK_ROOT" ]]; then SDK_ROOT="$(printenv ANDROID_HOME || true)"; fi
 if [[ -z "$SDK_ROOT" ]]; then SDK_ROOT="/usr/local/lib/android/sdk"; fi
 test -d "$SDK_ROOT"
 export ANDROID_HOME="$SDK_ROOT" ANDROID_SDK_ROOT="$SDK_ROOT"
@@ -49,11 +50,13 @@ if [[ ! -x "$TOOLS/sdkmanager" || ! -x "$TOOLS/avdmanager" ]]; then
   TOOLS="$(dirname "$SDKMANAGER")"
 fi
 test -x "$TOOLS/sdkmanager" && test -x "$TOOLS/avdmanager"
-if [[ -z "$JAVA_HOME" || ! -x "$JAVA_HOME/bin/java" ]]; then
+JAVA_HOME_VALUE="$(printenv JAVA_HOME || true)"
+if [[ -z "$JAVA_HOME_VALUE" || ! -x "$JAVA_HOME_VALUE/bin/java" ]]; then
   JAVA_BIN="$(command -v java || true)"
   test -n "$JAVA_BIN"
-  export JAVA_HOME="$(dirname "$(dirname "$(readlink -f "$JAVA_BIN")")")"
+  JAVA_HOME_VALUE="$(dirname "$(dirname "$(readlink -f "$JAVA_BIN")")")"
 fi
+export JAVA_HOME="$JAVA_HOME_VALUE"
 export PATH="$JAVA_HOME/bin:$TOOLS:$SDK_ROOT/platform-tools:$SDK_ROOT/emulator:$PATH"
 echo "Android SDK: $SDK_ROOT; Java: $JAVA_HOME" | tee "$DIAG/private-android-smoke-environment.txt"
 java -version 2>> "$DIAG/private-android-smoke-environment.txt"
