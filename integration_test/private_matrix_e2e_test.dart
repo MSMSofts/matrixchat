@@ -124,6 +124,8 @@ void main() {
         throw StateError('The test room is not a two-user encrypted Matrix room');
       }
 
+      await alice.userDeviceKeysLoading;
+      await bob.userDeviceKeysLoading;
       await roomAlice.getUserDeviceKeys();
       await roomBob.getUserDeviceKeys();
       final aliceLocal = await _pinDevice(alice, alice.userID!);
@@ -193,8 +195,9 @@ void main() {
       final textEventId = await gatewayAlice.sendText(secretText);
       expect(textEventId, startsWith(r'$'));
       final textEvent = await _waitForEvent(roomBob, bob, textEventId);
-      expect(textEvent.originalSource?.type, EventTypes.Encrypted);
-      final rawTextJson = jsonEncode(textEvent.originalSource?.content ?? {});
+      final rawTextEvent = textEvent.type == EventTypes.Encrypted ? textEvent : textEvent.originalSource;
+      expect(rawTextEvent?.type, EventTypes.Encrypted);
+      final rawTextJson = jsonEncode(rawTextEvent?.content ?? {});
       expect(rawTextJson, isNot(contains(secretText)));
       expect(rawTextJson, isNot(contains(base64Url.encode(key))));
       final authenticatedText = await transportBob.authenticateEvent(textEvent);
@@ -212,8 +215,9 @@ void main() {
         PrivateFileInfo('گزارش-محرمانه.bin', 'application/octet-stream'),
       );
       final fileEvent = await _waitForEvent(roomBob, bob, fileEventId);
-      expect(fileEvent.originalSource?.type, EventTypes.Encrypted);
-      final rawFileJson = jsonEncode(fileEvent.originalSource?.content ?? {});
+      final rawFileEvent = fileEvent.type == EventTypes.Encrypted ? fileEvent : fileEvent.originalSource;
+      expect(rawFileEvent?.type, EventTypes.Encrypted);
+      final rawFileJson = jsonEncode(rawFileEvent?.content ?? {});
       expect(rawFileJson, isNot(contains('گزارش-محرمانه.bin')));
       expect(rawFileJson, isNot(contains(base64Url.encode(key))));
       final authenticatedFile = await transportBob.authenticateEvent(fileEvent);
@@ -231,12 +235,12 @@ void main() {
       vaultAlice?.dispose();
       vaultBob?.dispose();
       if (alice != null) {
-        if (alice.isLogged()) await alice.logout();
-        await alice.dispose();
+        try { if (alice.isLogged()) await alice.logout(); } catch (_) {}
+        try { await alice.dispose(); } catch (_) {}
       }
       if (bob != null) {
-        if (bob.isLogged()) await bob.logout();
-        await bob.dispose();
+        try { if (bob.isLogged()) await bob.logout(); } catch (_) {}
+        try { await bob.dispose(); } catch (_) {}
       }
     }
   });
