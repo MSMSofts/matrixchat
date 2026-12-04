@@ -5,6 +5,20 @@
 #
 # SPDX-License-Identifier: AGPL-3.0-or-later
 
+set -euo pipefail
+
+# Match the application ID selected by android/app/build.gradle.kts.
+application_id="chat.fluffy.fluffychat"
+if [[ "${MATRIXCHAT_PRIVATE_LAB_BUILD:-false}" == "true" ]]; then
+  application_id="com.msmsofts.matrixchat.private.lab"
+elif [[ "${MATRIXCHAT_SIGNED_PREVIEW:-false}" == "true" ]]; then
+  application_id="com.msmsofts.matrixchat.preview"
+elif [[ "${MATRIXCHAT_CANDIDATE_BUILD:-false}" == "true" ]]; then
+  application_id="com.msmsofts.matrixchat.candidate"
+fi
+python3 scripts/validate_firebase_config.py \
+  --config android/app/google-services.json --application-id "$application_id"
+
 flutter pub add fcm_shared_isolate:4.0.0
 flutter pub get
 

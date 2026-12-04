@@ -31,6 +31,8 @@ final class PrivateSqlCipherStore implements PrivateLocalStore {
           !['v','account','room','epoch','mode','salt','check'].contains(k))) {
         throw StateError('Private credential persistence prohibited in account DB');
       }
+    } else if (slot.startsWith('private-room-intent-v1.')) {
+      if (value != 'private') throw StateError('Invalid Private room intent');
     } else if (slot.startsWith('private-pins-v1.')) {
       final row = jsonDecode(value);
       if (row is! List || row.length != 2 || row.any((pin) =>

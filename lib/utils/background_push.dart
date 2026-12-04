@@ -155,18 +155,27 @@ class BackgroundPush {
     return instance;
   }
 
-  /// Makes sure that there is exactly ONE pusher with these settings for this
-  /// client and deletes all other pushers if not.
+  /// Register this device without removing another device's pusher.
   Future<void> setupPusher({
     required Client client,
     String? gatewayUrl,
     String? token,
   }) async {
-    if (token == null ||
+    await _registerPusher(client: client, gatewayUrl: gatewayUrl, token: token);
+  }
+
+  Future<bool> _registerPusher({
+    required Client client,
+    required String? gatewayUrl,
+    required String? token,
+  }) async {
+    if (!client.isLogged() ||
+        token == null ||
         token.isEmpty ||
+        gatewayUrl == null ||
         !ServiceEndpointPolicy.permitsPushGateway(gatewayUrl)) {
-      Logs().w('[Push] No authorized HTTPS gateway configured.');
-      return;
+      Logs().w('[Push] Missing login, token or authorized HTTPS gateway.');
+      return false;
     }
     if (PlatformInfos.isIOS) {
       //<GOOGLE_SERVICES>await firebase.requestPermission();
@@ -194,10 +203,6 @@ class BackgroundPush {
       deviceAppId = deviceAppId.substring(0, 64);
     }
     final thisAppId = deviceAppId;
-    if (gatewayUrl == null) {
-      Logs().w('[Push] Missing required push credentials');
-      return;
-    }
 
     if (pushers.any(
       (currentPusher) =>
@@ -207,7 +212,7 @@ class BackgroundPush {
           currentPusher.kind == 'http' &&
           currentPusher.appId == thisAppId &&
           currentPusher.appDisplayName == appDisplayName &&
-          currentPusher.deviceDisplayName == client.deviceName &&
+          currentPusher.deviceDisplayName == PlatformInfos.appDisplayName &&
           currentPusher.lang == 'en' &&
           currentPusher.data.url.toString() == gatewayUrl &&
           currentPusher.data.format ==
@@ -216,26 +221,13 @@ class BackgroundPush {
               pusherDataMessageFormat,
     )) {
       Logs().i('[Push] Pusher already set for ${client.deviceID}');
-      return;
+      return true;
     }
 
-    if (!client.isLogged()) return;
+    if (!client.isLogged()) return false;
 
-    final legacyPushers = pushers.where(
-      (pusher) => pusher.appId == thisAppId && pusher.pushkey == token,
-    );
-    for (final pusher in legacyPushers) {
-      try {
-        await client.deletePusher(pusher);
-        Logs().i('[Push] Removed legacy pusher for ${client.deviceID}');
-      } catch (err) {
-        Logs().w(
-          '[Push] Failed to remove old pusher for ${client.deviceID}',
-          err,
-        );
-      }
-    }
-
+    // Matrix updates the same app_id/pushkey pair on POST. Do not delete the
+    // old registration first: a failed POST must not remove working push.
     Logs().i('Need to set new pusher for ${client.clientName}');
     try {
       await client.postPusher(
@@ -257,8 +249,10 @@ class BackgroundPush {
         ),
         append: true,
       );
+      return true;
     } catch (e, s) {
       Logs().e('[Push] Unable to set pushers', e, s);
+      return false;
     }
   }
 
@@ -283,12 +277,12 @@ class BackgroundPush {
         if (client.onLoginStateChanged.value != LoginState.loggedIn ||
             !PlatformInfos.isMobile ||
             matrix == null) {
-          return;
+          continue;
         }
         // Do not setup unifiedpush if this has been initialized by
         // an unifiedpush action
         if (upAction) {
-          return;
+          break;
         }
         await setupFirebase(client);
       }
@@ -379,6 +373,7 @@ class BackgroundPush {
   Future<void> _newUpEndpoint(PushEndpoint newPushEndpoint, String i) async {
     final newEndpoint = newPushEndpoint.url;
     upAction = true;
+    await AppSettings.unifiedPushRegistered.setItem(false);
     if (newEndpoint.isEmpty) {
       await _upUnregistered(i);
       return;
@@ -421,15 +416,21 @@ class BackgroundPush {
       return;
     }
 
-    for (final client in clients) {
-      await setupPusher(
+    final loggedIn = clients.where((client) => client.isLogged()).toList();
+    var allRegistered = loggedIn.isNotEmpty;
+    for (final client in loggedIn) {
+      final registered = await _registerPusher(
         client: client,
         gatewayUrl: endpoint,
         token: newEndpoint,
       );
+      allRegistered = allRegistered && registered;
     }
     await AppSettings.unifiedPushEndpoint.setItem(newEndpoint);
-    await AppSettings.unifiedPushRegistered.setItem(true);
+    await AppSettings.unifiedPushRegistered.setItem(allRegistered);
+    if (!allRegistered) {
+      Logs().w('[Push] UnifiedPush endpoint exists; registration incomplete.');
+    }
   }
 
   Future<void> _upUnregistered(String i) async {
