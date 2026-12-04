@@ -22,6 +22,7 @@ import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:http/http.dart' as http;
 import 'package:material_ui/material_ui.dart';
 import 'package:matrix/matrix.dart';
+import 'package:matrixchat_private_matrix/matrixchat_private_matrix.dart';
 import 'package:unifiedpush/unifiedpush.dart';
 import 'package:unifiedpush_ui/unifiedpush_ui.dart';
 
@@ -56,6 +57,13 @@ class BackgroundPush {
 
   final pendingTests = <String, Completer<void>>{};
   bool firebaseEnabled = false;
+  late final Future<void> _initialization;
+  final _registeredFirebase = <String, String>{};
+
+  bool firebaseRegistered(Client client) =>
+      _registeredFirebase[client.clientName] ==
+          AppSettings.pushNotificationsGatewayUrl.value &&
+      (_fcmToken?.isNotEmpty ?? false);
 
   //<GOOGLE_SERVICES>final firebase = FcmSharedIsolate();
 
@@ -64,7 +72,6 @@ class BackgroundPush {
   bool upAction = false;
 
   Future<void> _init() async {
-    //<GOOGLE_SERVICES>firebaseEnabled = true;
     try {
       mainIsolateReceivePort?.listen((message) async {
         try {
@@ -123,6 +130,7 @@ class BackgroundPush {
       //<GOOGLE_SERVICES>    flutterLocalNotificationsPlugin: _flutterLocalNotificationsPlugin,
       //<GOOGLE_SERVICES>  ),
       //<GOOGLE_SERVICES>);
+      //<GOOGLE_SERVICES>firebaseEnabled = true;
       if (Platform.isAndroid) {
         await UnifiedPush.initialize(
           onNewEndpoint: _newUpEndpoint,
@@ -137,7 +145,7 @@ class BackgroundPush {
   }
 
   BackgroundPush._(this._clients) {
-    _init();
+    _initialization = _init();
   }
 
   factory BackgroundPush.clientOnly(List<Client> clients) {
@@ -197,12 +205,17 @@ class BackgroundPush {
         [];
 
     // we need the deviceAppId to remove potential legacy pusher
-    var deviceAppId = '${AppConfig.pushNotificationsAppId}.${client.deviceID}';
+    var deviceAppId = privateMixedEnabled
+        ? AppConfig.pushNotificationsAppId
+        : '${AppConfig.pushNotificationsAppId}.${client.deviceID}';
     // appId may only be up to 64 chars as per spec
     if (deviceAppId.length > 64) {
       deviceAppId = deviceAppId.substring(0, 64);
     }
     final thisAppId = deviceAppId;
+    final pusherFormat = privateLabEnabled
+        ? 'event_id_only'
+        : AppSettings.pushNotificationsPusherFormat.value;
 
     if (pushers.any(
       (currentPusher) =>
@@ -215,8 +228,7 @@ class BackgroundPush {
           currentPusher.deviceDisplayName == PlatformInfos.appDisplayName &&
           currentPusher.lang == 'en' &&
           currentPusher.data.url.toString() == gatewayUrl &&
-          currentPusher.data.format ==
-              AppSettings.pushNotificationsPusherFormat.value &&
+          currentPusher.data.format == pusherFormat &&
           currentPusher.data.additionalProperties['data_message'] ==
               pusherDataMessageFormat,
     )) {
@@ -239,7 +251,7 @@ class BackgroundPush {
           lang: 'en',
           data: PusherData(
             url: Uri.parse(gatewayUrl),
-            format: AppSettings.pushNotificationsPusherFormat.value,
+            format: pusherFormat,
             additionalProperties: {
               'client_name': client.clientName,
               'data_message': pusherDataMessageFormat,
@@ -261,6 +273,8 @@ class BackgroundPush {
   static bool _wentToRoomOnStartup = false;
 
   Future<void> setupPush(BuildContext context) async {
+    await _initialization;
+    if (!context.mounted) return;
     if (PlatformInfos.isAndroid &&
         (await UnifiedPush.getDistributors()).isNotEmpty &&
         context.mounted) {
@@ -335,6 +349,8 @@ class BackgroundPush {
   }
 
   Future<void> setupFirebase(Client client) async {
+    await _initialization;
+    _registeredFirebase.remove(client.clientName);
     Logs().v('Setup firebase');
     if (!firebaseEnabled) {
       await _noFcmWarning();
@@ -363,11 +379,38 @@ class BackgroundPush {
         return;
       }
     }
-    await setupPusher(
+    final gateway = AppSettings.pushNotificationsGatewayUrl.value;
+    final registered = await _registerPusher(
       client: client,
-      gatewayUrl: AppSettings.pushNotificationsGatewayUrl.value,
+      gatewayUrl: gateway,
       token: _fcmToken,
     );
+    if (registered) {
+      _registeredFirebase[client.clientName] = gateway;
+    }
+  }
+
+  /// Explicit retry after configuring the independently operated gateway.
+  Future<void> retryRegistration() async {
+    await _initialization;
+    final endpoint = AppSettings.unifiedPushEndpoint.value;
+    if (PlatformInfos.isAndroid && endpoint.isNotEmpty) {
+      final gateway = AppSettings.pushNotificationsGatewayUrl.value;
+      var ok = clients.any((client) => client.isLogged());
+      for (final client in clients.where((client) => client.isLogged())) {
+        final registered = await _registerPusher(
+          client: client,
+          gatewayUrl: gateway,
+          token: endpoint,
+        );
+        ok = ok && registered;
+      }
+      await AppSettings.unifiedPushRegistered.setItem(ok);
+      return;
+    }
+    for (final client in clients.where((client) => client.isLogged())) {
+      await setupFirebase(client);
+    }
   }
 
   Future<void> _newUpEndpoint(PushEndpoint newPushEndpoint, String i) async {

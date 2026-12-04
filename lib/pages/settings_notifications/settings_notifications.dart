@@ -6,12 +6,15 @@
 import 'dart:convert';
 
 import 'package:fluffychat/config/app_config.dart';
+import 'package:fluffychat/config/setting_keys.dart';
 import 'package:fluffychat/l10n/l10n.dart';
 import 'package:fluffychat/pages/settings_notifications/push_rule_extensions.dart';
+import 'package:fluffychat/security/service_endpoint_policy.dart';
 import 'package:fluffychat/utils/localized_exception_extension.dart';
 import 'package:fluffychat/widgets/adaptive_dialogs/adaptive_dialog_action.dart';
 import 'package:fluffychat/widgets/adaptive_dialogs/show_modal_action_popup.dart';
 import 'package:fluffychat/widgets/adaptive_dialogs/show_ok_cancel_alert_dialog.dart';
+import 'package:fluffychat/widgets/adaptive_dialogs/show_text_input_dialog.dart';
 import 'package:fluffychat/widgets/future_loading_dialog.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:matrix/matrix.dart';
@@ -29,6 +32,42 @@ class SettingsNotifications extends StatefulWidget {
 
 class SettingsNotificationsController extends State<SettingsNotifications> {
   bool isLoading = false;
+
+  Future<void> configureGateway() async {
+    final gateway = await showTextInputDialog(
+      context: context,
+      title: 'Matrix push gateway',
+      message:
+          'Only use a trusted, independently operated Matrix push gateway. '
+          'It receives push tokens and delivery metadata.',
+      initialText: AppSettings.pushNotificationsGatewayUrl.value,
+      hintText: 'https://your-gateway.example/_matrix/push/v1/notify',
+      validator: (value) => ServiceEndpointPolicy.permitsPushGateway(value.trim())
+          ? null
+          : 'Enter an authorized HTTPS Matrix push endpoint.',
+    );
+    if (!mounted || gateway == null) return;
+    await AppSettings.pushNotificationsGatewayUrl.setItem(gateway.trim());
+    if (!mounted) return;
+    await retryPush();
+  }
+
+  Future<void> retryPush() async {
+    if (isLoading) return;
+    final service = Matrix.of(context).backgroundPush;
+    if (service == null) return;
+    setState(() => isLoading = true);
+    try {
+      await service.retryRegistration();
+    } finally {
+      if (mounted) {
+        setState(() {
+          isLoading = false;
+          pusherFuture = null;
+        });
+      }
+    }
+  }
 
   Future<void> onPusherTap(Pusher pusher) async {
     final delete = await showModalActionPopup<bool>(

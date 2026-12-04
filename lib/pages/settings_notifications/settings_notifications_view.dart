@@ -136,6 +136,38 @@ class SettingsNotificationsView extends StatelessWidget {
                       Divider(color: theme.dividerColor),
                     ],
 
+                  if (PlatformInfos.isMobile) ...[
+                    ListTile(
+                      title: const Text('Matrix push gateway'),
+                      subtitle: Text(
+                        AppSettings.pushNotificationsGatewayUrl.value.isEmpty
+                            ? 'Not configured'
+                            : AppSettings.pushNotificationsGatewayUrl.value,
+                      ),
+                      onTap: controller.isLoading
+                          ? null
+                          : controller.configureGateway,
+                    ),
+                    ListTile(
+                      title: const Text('Push registration'),
+                      subtitle: Text(
+                        AppSettings.unifiedPushRegistered.value
+                            ? 'UnifiedPush registered'
+                            : pushService?.firebaseRegistered(
+                                    Matrix.of(context).client,
+                                  ) ==
+                                  true
+                            ? 'FCM registered with homeserver'
+                            : 'Not registered',
+                      ),
+                      trailing: IconButton(
+                        icon: const Icon(Icons.refresh),
+                        onPressed: controller.isLoading
+                            ? null
+                            : controller.retryPush,
+                      ),
+                    ),
+                  ],
                   if (pushService?.firebaseEnabled != true)
                     ListTile(
                       title: Text(L10n.of(context).buildDoesNotSupportFirebase),
