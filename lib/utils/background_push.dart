@@ -254,6 +254,8 @@ class BackgroundPush {
             format: pusherFormat,
             additionalProperties: {
               'client_name': client.clientName,
+              if (privateMixedEnabled)
+                'default_payload': {'client_name': client.clientName},
               'data_message': pusherDataMessageFormat,
             },
           ),
