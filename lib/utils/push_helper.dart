@@ -28,6 +28,7 @@ import 'package:flutter_shortcuts_new/flutter_shortcuts_new.dart';
 import 'package:http/http.dart' as http;
 import 'package:material_ui/material_ui.dart';
 import 'package:matrix/matrix.dart' hide Result;
+import 'package:matrixchat_private_matrix/matrixchat_private_matrix.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:synchronized/synchronized.dart';
 
@@ -178,7 +179,8 @@ Future<void> _tryPushHelper(
     return;
   }
 
-  if (event.type == RtcNotificationContent.eventType &&
+  if (!privateLabEnabled &&
+      event.type == RtcNotificationContent.eventType &&
       event.tryParseRtcNotificationContent()?.notificationType == .ring &&
       PlatformInfos.isMobile) {
     _showIncomingCall(event, l10n);
@@ -192,7 +194,7 @@ Future<void> _tryPushHelper(
     return;
   }
 
-  if (AppSettings.privateNotifications.value) {
+  if (privateLabEnabled || AppSettings.privateNotifications.value) {
     await flutterLocalNotificationsPlugin.show(
       id: notification.notificationId,
       title: AppSettings.applicationName.value,

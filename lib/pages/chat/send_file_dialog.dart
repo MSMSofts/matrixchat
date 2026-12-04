@@ -26,6 +26,7 @@ import 'package:fluffychat/widgets/adaptive_dialogs/adaptive_dialog_action.dart'
 import 'package:fluffychat/widgets/adaptive_dialogs/dialog_text_field.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:matrix/matrix.dart' hide Result;
+import 'package:matrixchat_private_matrix/matrixchat_private_matrix.dart';
 import 'package:mime/mime.dart';
 
 import '../../utils/resize_video.dart';
@@ -162,14 +163,14 @@ class SendFileDialogState extends State<SendFileDialog> {
               !RoomCryptoPolicy.canEncryptRoom(widget.room)) {
             throw StateError('Plaintext attachment blocked.');
           }
-          await widget.room.sendFileEvent(
+          await ordinaryRoomMedia(widget.room, () => widget.room.sendFileEvent(
             file,
             thumbnail: thumbnail,
             shrinkImageMaxDimension: compress ? 1600 : null,
             extraContent: label.isEmpty ? null : {'body': label},
             threadRootEventId: widget.threadRootEventId,
             threadLastEventId: widget.threadLastEventId,
-          );
+          ));
         } on MatrixException catch (e) {
           final retryAfterMs = e.retryAfterMs;
           if (e.error != MatrixError.M_LIMIT_EXCEEDED || retryAfterMs == null) {
@@ -186,12 +187,12 @@ class SendFileDialogState extends State<SendFileDialog> {
             throw StateError('Plaintext attachment retry blocked.');
           }
 
-          await widget.room.sendFileEvent(
+          await ordinaryRoomMedia(widget.room, () => widget.room.sendFileEvent(
             file,
             thumbnail: thumbnail,
             shrinkImageMaxDimension: compress ? 1600 : null,
             extraContent: label.isEmpty ? null : {'body': label},
-          );
+          ));
         }
       }
     } finally {

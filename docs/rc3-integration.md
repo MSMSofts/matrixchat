@@ -1,3 +1,6 @@
+<!-- SPDX-FileCopyrightText: 2026 MatrixChat contributors -->
+<!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
+
 # RC.3 room and push integration — phase 1
 
 Development only. Do not publish this branch as a stable release.
@@ -26,3 +29,7 @@ Next implementation gates:
 4. Configure and test FCM and UnifiedPush on physical Android, including locked
    screen, process death, background delivery and event-ID-only Private payloads.
 5. Stable signing, upgrade/data migration, full integration suite and release approval.
+
+## Phase 2 experimental mixed mode
+
+Compile both MATRIXCHAT_PRIVATE_LAB=true and MATRIXCHAT_PRIVATE_MIXED=true for mixed mode. The normal and original Lab builds keep their previous behavior. The mixed mode restores ordinary room routing, opt-in on encrypted direct chats, local sticky activation, room-scoped send/metadata gates and explicit attachment/voice upload leases. Notification content and notification actions remain globally restricted in Lab builds. In-flight activation coordination is process-local; other isolates, SDK queues, account switching, stale draft data, profile uploads and every RTC path still require review. Do not publish as stable until CI, physical devices, migration and external review pass.
