@@ -425,12 +425,12 @@ class _PrivateLabPageState extends State<PrivateLabPage>
             if(!kIsWeb && (Platform.isAndroid||Platform.isLinux||Platform.isMacOS||Platform.isWindows))
               OutlinedButton(onPressed:_busy||!_fingerprintConfirmed?null:()=>unawaited(_export()),child:const Text('Export decrypted file explicitly')),
           ],
-          OutlinedButton(onPressed:_busy||!_fingerprintConfirmed?null:()=>setState((){
+          OutlinedButton(onPressed:_busy?null:()=>setState((){
             _rotatePanel=!_rotatePanel; _key.clear(); _password.clear();
             _showKey=false; _salt.clear(); _epoch.clear();
           }),child:const Text('Rotate shared key manually')),
           if(_rotatePanel)...[
-            const Text('Enter a new epoch, salt and credentials agreed outside Matrix. Previous epoch will no longer be readable in this lab.'),
+            const Text('Use this if the verification codes do not match or when rotating deliberately. Agree on the new epoch, salt and credentials outside Matrix. Previous epoch will no longer be readable in this lab.'),
             TextField(controller:_epoch,decoration:const InputDecoration(labelText:'New epoch')),
             TextField(controller:_salt,decoration:const InputDecoration(labelText:'New shared salt (base64url)')),
             OutlinedButton(onPressed:()=>_salt.text=base64Url.encode(PrivateDescriptor.newSalt()),child:const Text('Generate new local salt')),
