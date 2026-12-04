@@ -9,7 +9,13 @@ set -euo pipefail
 
 # Match the application ID selected by android/app/build.gradle.kts.
 application_id="chat.fluffy.fluffychat"
-if [[ "${MATRIXCHAT_PRIVATE_LAB_BUILD:-false}" == "true" ]]; then
+if [[ "${MATRIXCHAT_PRIVATE_MIXED_BUILD:-false}" == "true" ]]; then
+  if [[ "${MATRIXCHAT_SIGNED_PREVIEW:-false}" == "true" ]]; then
+    application_id="com.msmsofts.matrixchat.mixed.preview"
+  else
+    application_id="com.msmsofts.matrixchat.mixed.lab"
+  fi
+elif [[ "${MATRIXCHAT_PRIVATE_LAB_BUILD:-false}" == "true" ]]; then
   application_id="com.msmsofts.matrixchat.private.lab"
 elif [[ "${MATRIXCHAT_SIGNED_PREVIEW:-false}" == "true" ]]; then
   application_id="com.msmsofts.matrixchat.preview"

@@ -38,11 +38,17 @@ configurations.all {
 val matrixchatCandidate = System.getenv("MATRIXCHAT_CANDIDATE_BUILD") == "true"
 val matrixchatSignedPreview = System.getenv("MATRIXCHAT_SIGNED_PREVIEW") == "true"
 val matrixchatPrivateLab = System.getenv("MATRIXCHAT_PRIVATE_LAB_BUILD") == "true"
-require(!matrixchatPrivateLab || matrixchatCandidate) { "Private Lab requires isolated candidate signing" }
+val matrixchatPrivateMixed = System.getenv("MATRIXCHAT_PRIVATE_MIXED_BUILD") == "true"
+require(!matrixchatPrivateMixed || matrixchatPrivateLab) { "Mixed mode requires the Private Lab flag" }
+require(!matrixchatPrivateLab || matrixchatCandidate || (matrixchatPrivateMixed && matrixchatSignedPreview)) { "Private Lab requires isolated signing" }
 val privateLabDefine = (project.findProperty("dart-defines") as? String).orEmpty().split(",").filter { it.isNotEmpty() }.any {
     String(Base64.getDecoder().decode(it), Charsets.UTF_8) == "MATRIXCHAT_PRIVATE_LAB=true"
 }
 require(privateLabDefine == matrixchatPrivateLab) { "Private Lab Dart flag and Android identity must match" }
+val privateMixedDefine = (project.findProperty("dart-defines") as? String).orEmpty().split(",").filter { it.isNotEmpty() }.any {
+    String(Base64.getDecoder().decode(it), Charsets.UTF_8) == "MATRIXCHAT_PRIVATE_MIXED=true"
+}
+require(privateMixedDefine == matrixchatPrivateMixed) { "Mixed Dart flag and Android identity must match" }
 require(!matrixchatCandidate || !matrixchatSignedPreview) { "Select one MatrixChat build identity" }
 
 android {
@@ -92,12 +98,18 @@ android {
 
     defaultConfig {
         applicationId = when {
+            matrixchatPrivateMixed && matrixchatSignedPreview -> "com.msmsofts.matrixchat.mixed.preview"
+            matrixchatPrivateMixed -> "com.msmsofts.matrixchat.mixed.lab"
             matrixchatPrivateLab -> "com.msmsofts.matrixchat.private.lab"
             matrixchatSignedPreview -> "com.msmsofts.matrixchat.preview"
             matrixchatCandidate -> "com.msmsofts.matrixchat.candidate"
             else -> "chat.fluffy.fluffychat"
         }
-        manifestPlaceholders["matrixchatAppLabel"] = if (matrixchatPrivateLab) "MatrixChat Private Lab" else "MatrixChat"
+        manifestPlaceholders["matrixchatAppLabel"] = when {
+            matrixchatPrivateMixed -> "MatrixChat Mixed Preview"
+            matrixchatPrivateLab -> "MatrixChat Private Lab"
+            else -> "MatrixChat"
+        }
         minSdk = flutter.minSdkVersion
         targetSdk = flutter.targetSdkVersion
         versionCode = flutter.versionCode

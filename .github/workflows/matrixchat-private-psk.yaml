@@ -3,12 +3,20 @@
 name: MatrixChat Private PSK Lab
 on:
   push:
-    branches: [feature/private-psk]
+    branches: [feature/private-psk, feature/rc3-room-push-integration]
     paths:
       - 'packages/matrixchat_private/**'
       - 'packages/matrixchat_private_matrix/**'
       - 'packages/matrixchat_private_ui/**'
-      - 'lib/pages/chat/chat.dart'
+      - 'lib/pages/chat/**'
+      - 'lib/pages/settings_notifications/**'
+      - 'lib/utils/background_push.dart'
+      - 'lib/utils/push_helper.dart'
+      - 'lib/utils/notification_background_handler.dart'
+      - 'lib/config/**'
+      - 'scripts/add-firebase-messaging.sh'
+      - 'scripts/validate_firebase_config.py'
+      - 'scripts/test_firebase_config.py'
       - 'lib/utils/client_manager.dart'
       - 'pubspec.yaml'
       - 'pubspec.lock'
@@ -30,7 +38,15 @@ on:
       - 'packages/matrixchat_private/**'
       - 'packages/matrixchat_private_matrix/**'
       - 'packages/matrixchat_private_ui/**'
-      - 'lib/pages/chat/chat.dart'
+      - 'lib/pages/chat/**'
+      - 'lib/pages/settings_notifications/**'
+      - 'lib/utils/background_push.dart'
+      - 'lib/utils/push_helper.dart'
+      - 'lib/utils/notification_background_handler.dart'
+      - 'lib/config/**'
+      - 'scripts/add-firebase-messaging.sh'
+      - 'scripts/validate_firebase_config.py'
+      - 'scripts/test_firebase_config.py'
       - 'lib/utils/client_manager.dart'
       - 'pubspec.yaml'
       - 'pubspec.lock'
@@ -92,6 +108,8 @@ jobs:
           dart analyze
           dart test --reporter expanded
           dart --define=MATRIXCHAT_PRIVATE_LAB=true test --reporter expanded
+          dart --define=MATRIXCHAT_PRIVATE_LAB=true --define=MATRIXCHAT_PRIVATE_MIXED=true test test/mixed_room_test.dart --reporter expanded
+          python3 -m unittest discover -s ../../scripts -p test_firebase_config.py
   private-ui:
     runs-on: ubuntu-latest
     timeout-minutes: 30
@@ -128,13 +146,14 @@ jobs:
         run: |
           "$RUNNER_TEMP/private-vectors-venv/bin/python" tools/verify_private_vectors.py packages/matrixchat_private/test/known_answer_test.dart
   private-android:
-    if: github.event_name == 'push' && github.ref == 'refs/heads/feature/private-psk'
+    if: github.event_name == 'push' && (github.ref == 'refs/heads/feature/private-psk' || github.ref == 'refs/heads/feature/rc3-room-push-integration')
     needs: [private-core, matrix-bridge, private-ui, independent-vectors]
     runs-on: ubuntu-26.04
     timeout-minutes: 90
     env:
       MATRIXCHAT_CANDIDATE_BUILD: 'true'
       MATRIXCHAT_PRIVATE_LAB_BUILD: 'true'
+      MATRIXCHAT_PRIVATE_MIXED_BUILD: ${{ github.ref == 'refs/heads/feature/rc3-room-push-integration' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
@@ -153,7 +172,11 @@ jobs:
           flutter test
       - name: Build isolated experimental APK (no release publication)
         run: |
-          flutter build apk --release --target-platform android-arm,android-arm64,android-x64 --dart-define=MATRIXCHAT_PRIVATE_LAB=true
+          args=(--dart-define=MATRIXCHAT_PRIVATE_LAB=true)
+          if [[ "$MATRIXCHAT_PRIVATE_MIXED_BUILD" == true ]]; then
+            args+=(--dart-define=MATRIXCHAT_PRIVATE_MIXED=true --dart-define=MATRIXCHAT_PUSH_APP_ID=com.msmsofts.matrixchat.mixed.lab --build-number=3581)
+          fi
+          flutter build apk --release --target-platform android-arm,android-arm64,android-x64 "${args[@]}"
           git diff --exit-code pubspec.lock
       - name: Verify isolated APK identity and signature
         run: |
@@ -165,7 +188,9 @@ jobs:
           test -n "$aapt"
           test -s dist-private/matrixchat-private-lab.apk
           "$apksigner" verify --verbose --print-certs dist-private/matrixchat-private-lab.apk
-          "$aapt" dump badging dist-private/matrixchat-private-lab.apk | grep -F "package: name='com.msmsofts.matrixchat.private.lab'"
+          package=com.msmsofts.matrixchat.private.lab
+          if [[ "$MATRIXCHAT_PRIVATE_MIXED_BUILD" == true ]]; then package=com.msmsofts.matrixchat.mixed.lab; fi
+          "$aapt" dump badging dist-private/matrixchat-private-lab.apk | grep -F "package: name='$package'"
           printf '%s\n' 'EXPERIMENTAL ONLY — NOT AUDITED. Disposable accounts and data only.' > dist-private/WARNING.txt
           printf '%s\n' 'Single universal APK for ARMv7, ARM64 and x86_64. Debug signing is ephemeral; a later build may require uninstalling this lab app first. Never use production accounts or sensitive data.' > dist-private/README.txt
           git rev-parse HEAD > dist-private/SOURCE.txt
@@ -177,7 +202,10 @@ jobs:
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
       - name: Install and launch Private Lab APK on Android emulator
-        run: bash scripts/smoke_private_lab_android.sh dist-private/matrixchat-private-lab.apk
+        run: |
+          package=com.msmsofts.matrixchat.private.lab
+          if [[ "$MATRIXCHAT_PRIVATE_MIXED_BUILD" == true ]]; then package=com.msmsofts.matrixchat.mixed.lab; fi
+          bash scripts/smoke_private_lab_android.sh dist-private/matrixchat-private-lab.apk "$package"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: matrixchat-private-lab-android-${{ github.sha }}
