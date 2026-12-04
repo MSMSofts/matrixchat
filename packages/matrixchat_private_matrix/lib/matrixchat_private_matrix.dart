@@ -323,6 +323,48 @@ final class PrivateLabClient extends Client {
     }
   }
 
+  /// Preflight only: do not persist a room marker before membership and
+  /// locally verified device identities are known to be eligible.
+  Future<void> checkPrivateEnrollment(Room room) async {
+    if (!privateMixedEnabled || room.client != this || userID == null ||
+        deviceID == null || !isLogged() ||
+        room.encryptionAlgorithm != 'm.megolm.v1.aes-sha2' ||
+        room.membership != Membership.join) {
+      throw StateError('Private requires a joined encrypted direct room');
+    }
+    final participants = await room.requestParticipants(
+      const [Membership.join, Membership.invite, Membership.knock],
+      true, true, true,
+    );
+    final users = participants.map((p) => p.id).toSet();
+    if (participants.length != 2 || users.length != 2 ||
+        !users.contains(userID) ||
+        participants.any((p) => p.membership != Membership.join)) {
+      throw StateError('Private requires exactly two joined users');
+    }
+    await userDeviceKeysLoading;
+    await room.getUserDeviceKeys();
+    PrivateDevicePin pin(String id) {
+      final keys = userDeviceKeys[id];
+      if (keys == null || keys.outdated || keys.deviceKeys.length != 1) {
+        throw StateError('Private requires one verified device per user');
+      }
+      final device = keys.deviceKeys.values.single;
+      final deviceId = device.deviceId;
+      final curve = device.curve25519Key;
+      final ed = device.ed25519Key;
+      if (!device.verified || device.blocked || !device.isValid ||
+          deviceId == null || curve == null || ed == null) {
+        throw StateError('Verify Matrix devices before enabling Private');
+      }
+      return PrivateDevicePin(id, deviceId, curve, ed);
+    }
+    final local = pin(userID!);
+    final peer = pin(users.singleWhere((id) => id != userID));
+    await MatrixPrivateTransport(room: room, local: local, peer: peer)
+        .currentEvidence();
+  }
+
   Future<void> activatePrivateRoom(String roomId) async {
     if (!privateMixedEnabled || roomStoreFactory == null ||
         _activating.contains(roomId) ||
@@ -361,6 +403,9 @@ final class PrivateLabClient extends Client {
       }
     }
   }
+
+  Future<T> ordinaryRoomAction<T>(String roomId, Future<T> Function() action) =>
+      _ordinary(roomId, action);
 
   Future<T> ordinaryMedia<T>(String roomId, Future<T> Function() action) {
     return _ordinary(roomId, () async {
@@ -490,5 +535,12 @@ Future<T> ordinaryRoomMedia<T>(Room room, Future<T> Function() action) {
   final client = room.client;
   if (client is PrivateLabClient) return client.ordinaryMedia(room.id, action);
   if (privateLabEnabled) throw StateError('Private media policy unavailable');
+  return action();
+}
+
+Future<T> ordinaryRoomAction<T>(Room room, Future<T> Function() action) {
+  final client = room.client;
+  if (client is PrivateLabClient) return client.ordinaryRoomAction(room.id, action);
+  if (privateLabEnabled) throw StateError('Private room policy unavailable');
   return action();
 }

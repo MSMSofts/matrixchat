@@ -164,13 +164,16 @@ class _RoomModePageState extends State<_RoomModePage> {
     if (!mounted || consent != OkCancelResult.ok || _activating) return;
     setState(() => _activating = true);
     try {
+      await client.checkPrivateEnrollment(widget.room);
+      if (!mounted) return;
       await client.activatePrivateRoom(widget.room.id);
     } catch (_) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
             content: Text(
-              'Private activation refused. Retry after pending sends.',
+              'Private needs two joined users with one verified device each. '
+              'Check encryption and retry after pending sends.',
             ),
           ),
         );
@@ -476,6 +479,11 @@ class ChatController extends State<ChatPageWithRoom>
     final prefs = Matrix.of(context).store;
     final singleAccount = Matrix.of(context).securityPolicyClients.length == 1;
     try {
+      if (privateMixedEnabled &&
+          account is PrivateLabClient &&
+          await account.roomMode(roomId) != PrivateRoomMode.ordinary) {
+        return;
+      }
       final draft = await vault.read(roomId);
       if (!mounted || revision != _draftRevision || account != sendingClient) {
         return;
@@ -505,7 +513,8 @@ class ChatController extends State<ChatPageWithRoom>
   Future<void> _saveDraft(DraftVault vault, String text) async {
     if (!AppSettings.persistEncryptedDrafts.value) return;
     try {
-      await vault.write(roomId, text);
+      final target = room;
+      await ordinaryRoomAction(target, () => vault.write(target.id, text));
     } catch (_) {
       Logs().w('Encrypted draft could not be saved.');
     }
@@ -531,11 +540,29 @@ class ChatController extends State<ChatPageWithRoom>
     }
     final proceed = await showTrustUserInRoomDialog(context, room);
     if (!mounted || !proceed) return;
-    for (final item in shareItems) {
-      if (item is FileShareItem) continue;
-      if (item is TextShareItem) room.sendTextEvent(item.value);
-      if (item is ContentShareItem) room.sendEvent(item.value.copy());
+    final target = room;
+    try {
+      await ordinaryRoomAction(target, () async {
+        for (final item in shareItems) {
+          if (item is FileShareItem) continue;
+          if (item is TextShareItem) {
+            await target.sendTextEvent(item.value, parseCommands: false);
+          }
+          if (item is ContentShareItem &&
+              !item.value.containsKey(PrivateGateway.eventField)) {
+            await target.sendEvent(item.value.copy());
+          }
+        }
+      });
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Share blocked by room policy.')),
+        );
+      }
+      return;
     }
+    if (!mounted || room != target) return;
     final files = shareItems
         .whereType<FileShareItem>()
         .map((item) => item.value)
@@ -996,7 +1023,8 @@ class ChatController extends State<ChatPageWithRoom>
       return;
     }
     // In strict mode, do not allow SDK slash commands to bypass the send policy.
-    if (AppSettings.requireEncryptedRooms.value ||
+    if (privateMixedEnabled ||
+        AppSettings.requireEncryptedRooms.value ||
         AppSettings.requireVerifiedIdentities.value) {
       parseCommands = false;
     }
@@ -1011,12 +1039,15 @@ class ChatController extends State<ChatPageWithRoom>
             AppSettings.persistEncryptedDrafts.value
         ? _saveDraft(draftVault, sentText)
         : Future<void>.value();
-    final sendFuture = targetRoom.sendTextEvent(
-      sentText,
-      inReplyTo: replyEvent,
-      editEventId: editEvent?.eventId,
-      parseCommands: parseCommands,
-      threadRootEventId: activeThreadId,
+    final sendFuture = ordinaryRoomAction(
+      targetRoom,
+      () => targetRoom.sendTextEvent(
+        sentText,
+        inReplyTo: replyEvent,
+        editEventId: editEvent?.eventId,
+        parseCommands: parseCommands,
+        threadRootEventId: activeThreadId,
+      ),
     );
     unawaited(() async {
       try {

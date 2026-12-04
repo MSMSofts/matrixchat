@@ -41,3 +41,7 @@ The mixed preview now opts in per encrypted direct room, routes existing ordinar
 ## Mixed end-to-end regression
 
 The existing disposable Synapse/Android integration journey now compiles the mixed flags and exercises an ordinary encrypted room before and after a separate room's local Private activation. It also exercises ordinary attachment sending in addition to the existing Private text/media round trips and denial checks. These are test definitions, not proof of a passing run. Production credentials and real Firebase delivery are excluded.
+
+## Enrollment and ordinary content entry points
+
+Before sticky activation the chat UI now requires fresh two-member, one-verified-device-per-user evidence. Ordinary text/draft/share operations hold the per-room action lease across SDK calls; mixed-mode slash commands cannot bypass it. Forwarding a Private envelope into ordinary rooms and forwarding to a protected room are refused. Previous drafts are retained, not silently deleted. Account recovery and separate Android package migration remain explicit release gates.

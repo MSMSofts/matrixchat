@@ -14,6 +14,7 @@ import 'package:fluffychat/widgets/matrix.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:matrix/matrix.dart';
+import 'package:matrixchat_private_matrix/matrixchat_private_matrix.dart';
 
 abstract class ShareItem {}
 
@@ -69,6 +70,23 @@ class _ShareScaffoldDialogState extends State<ShareScaffoldDialog> {
       if (consent != OkCancelResult.ok) return;
     }
     if (!mounted) return;
+    if (privateMixedEnabled) {
+      final client = Matrix.of(context).client;
+      final mode = client is PrivateLabClient
+          ? await client.roomMode(roomId)
+          : PrivateRoomMode.blocked;
+      if (!mounted) return;
+      if (mode != PrivateRoomMode.ordinary ||
+          Matrix.of(context).client != client ||
+          widget.items.whereType<ContentShareItem>().any(
+            (item) => item.value.containsKey(PrivateGateway.eventField),
+          )) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Share blocked by Private room policy.')),
+        );
+        return;
+      }
+    }
     while (context.canPop()) {
       context.pop();
     }
