@@ -1317,7 +1317,7 @@ packages:
     source: hosted
     version: "18.0.0"
   matrixchat_private:
-    dependency: transitive
+    dependency: "direct main"
     description:
       path: "packages/matrixchat_private"
       relative: true

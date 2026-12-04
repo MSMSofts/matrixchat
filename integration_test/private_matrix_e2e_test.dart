@@ -152,8 +152,8 @@ void main() {
       );
       final storeAlice = _MemoryPrivateStore();
       final storeBob = _MemoryPrivateStore();
-      final accountAlice = alice.userID! + '/' + alice.deviceID!;
-      final accountBob = bob.userID! + '/' + bob.deviceID!;
+      final accountAlice = '${alice.userID!}/${alice.deviceID!}';
+      final accountBob = '${bob.userID!}/${bob.deviceID!}';
       vaultAlice = PrivateKeyVault(store: storeAlice, accountId: accountAlice, roomId: roomId);
       vaultBob = PrivateKeyVault(store: storeBob, accountId: accountBob, roomId: roomId);
 
