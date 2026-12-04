@@ -163,14 +163,17 @@ class SendFileDialogState extends State<SendFileDialog> {
               !RoomCryptoPolicy.canEncryptRoom(widget.room)) {
             throw StateError('Plaintext attachment blocked.');
           }
-          await ordinaryRoomMedia(widget.room, () => widget.room.sendFileEvent(
-            file,
-            thumbnail: thumbnail,
-            shrinkImageMaxDimension: compress ? 1600 : null,
-            extraContent: label.isEmpty ? null : {'body': label},
-            threadRootEventId: widget.threadRootEventId,
-            threadLastEventId: widget.threadLastEventId,
-          ));
+          await ordinaryRoomMedia(
+            widget.room,
+            () => widget.room.sendFileEvent(
+              file,
+              thumbnail: thumbnail,
+              shrinkImageMaxDimension: compress ? 1600 : null,
+              extraContent: label.isEmpty ? null : {'body': label},
+              threadRootEventId: widget.threadRootEventId,
+              threadLastEventId: widget.threadLastEventId,
+            ),
+          );
         } on MatrixException catch (e) {
           final retryAfterMs = e.retryAfterMs;
           if (e.error != MatrixError.M_LIMIT_EXCEEDED || retryAfterMs == null) {
@@ -187,12 +190,15 @@ class SendFileDialogState extends State<SendFileDialog> {
             throw StateError('Plaintext attachment retry blocked.');
           }
 
-          await ordinaryRoomMedia(widget.room, () => widget.room.sendFileEvent(
-            file,
-            thumbnail: thumbnail,
-            shrinkImageMaxDimension: compress ? 1600 : null,
-            extraContent: label.isEmpty ? null : {'body': label},
-          ));
+          await ordinaryRoomMedia(
+            widget.room,
+            () => widget.room.sendFileEvent(
+              file,
+              thumbnail: thumbnail,
+              shrinkImageMaxDimension: compress ? 1600 : null,
+              extraContent: label.isEmpty ? null : {'body': label},
+            ),
+          );
         }
       }
     } finally {

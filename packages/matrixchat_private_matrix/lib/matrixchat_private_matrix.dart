@@ -377,6 +377,9 @@ final class PrivateLabClient extends Client {
   Future<String> sendMessage(
     String roomId, String eventType, String txnId, Map<String,Object?> body,
   ) async {
+    if (privateLabEnabled && !privateMixedEnabled) {
+      throw StateError('Ordinary room sends disabled in Private Lab');
+    }
     return _ordinary(roomId, () => super.sendMessage(roomId,eventType,txnId,body));
   }
 
@@ -389,8 +392,11 @@ final class PrivateLabClient extends Client {
     if (!privateLabEnabled) {
       return super.uploadContent(file,filename:filename,contentType:contentType);
     }
+    if (!privateMixedEnabled) {
+      throw StateError('Ordinary media uploads disabled in Private Lab');
+    }
     final lease = Zone.current[_mediaZoneKey];
-    if (!privateMixedEnabled || lease is! _OrdinaryLease || !lease.active) {
+    if (lease is! _OrdinaryLease || !lease.active) {
       throw StateError('Unscoped ordinary media upload denied');
     }
     return _ordinary(lease.roomId,

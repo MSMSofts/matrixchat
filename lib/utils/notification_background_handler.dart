@@ -59,8 +59,11 @@ Future<void> waitForPushIsolateDone() async {
 Future<void> notificationTapBackground(
   NotificationResponse notificationResponse,
 ) async {
-  if (privateLabEnabled && notificationResponse.notificationResponseType ==
-      NotificationResponseType.selectedNotificationAction) return;
+  if (privateLabEnabled &&
+      notificationResponse.notificationResponseType ==
+          NotificationResponseType.selectedNotificationAction) {
+    return;
+  }
   final sendPort = IsolateNameServer.lookupPortByName(
     AppConfig.mainIsolatePortName,
   );
@@ -126,8 +129,11 @@ Future<void> notificationTap(
   required List<Client> clients,
   L10n? l10n,
 }) async {
-  if (privateLabEnabled && notificationResponse.notificationResponseType ==
-      NotificationResponseType.selectedNotificationAction) return;
+  if (privateLabEnabled &&
+      notificationResponse.notificationResponseType ==
+          NotificationResponseType.selectedNotificationAction) {
+    return;
+  }
   Logs().d(
     'Notification action handler started',
     notificationResponse.notificationResponseType.name,

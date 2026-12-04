@@ -158,7 +158,8 @@ class _RoomModePageState extends State<_RoomModePage> {
     final consent = await showOkCancelAlertDialog(
       context: context,
       title: 'Activate Private for this room?',
-      message: 'Experimental. This device will no longer send ordinary '
+      message:
+          'Experimental. This device will no longer send ordinary '
           'messages in this room. Previous messages are not re-encrypted. '
           'Both users must set up Private manually.',
       okLabel: 'Activate Private',
@@ -171,7 +172,11 @@ class _RoomModePageState extends State<_RoomModePage> {
     } catch (_) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Private activation refused. Retry after pending sends.')),
+          const SnackBar(
+            content: Text(
+              'Private activation refused. Retry after pending sends.',
+            ),
+          ),
         );
       }
     } finally {
@@ -199,7 +204,10 @@ class _RoomModePageState extends State<_RoomModePage> {
           snapshot.data == PrivateRoomMode.private &&
           !kIsWeb &&
           database is VaultMatrixDatabase) {
-        return PrivateLabPage(room: widget.room, database: database.vault.database);
+        return PrivateLabPage(
+          room: widget.room,
+          database: database.vault.database,
+        );
       }
       return Scaffold(
         appBar: AppBar(title: const Text('Private room protection')),
@@ -249,7 +257,9 @@ class ChatController extends State<ChatPageWithRoom>
   late Client sendingClient;
 
   VoidCallback? get onActivatePrivate =>
-      room.client == widget.room.client && room.encrypted && room.isDirectChat
+      room.client == widget.room.client &&
+          RoomCryptoPolicy.canEncryptRoom(room) &&
+          room.isDirectChat
       ? widget.onActivatePrivate
       : null;
 
@@ -636,7 +646,9 @@ class ChatController extends State<ChatPageWithRoom>
       },
     );
 
-    sendingClient = Matrix.of(context).client;
+    sendingClient = privateMixedEnabled
+        ? widget.room.client
+        : Matrix.of(context).client;
     final lastEventThreadId =
         room.lastEvent?.relationshipType == RelationshipTypes.thread
         ? room.lastEvent?.relationshipEventId
@@ -909,6 +921,7 @@ class ChatController extends State<ChatPageWithRoom>
   TextEditingController sendController = TextEditingController();
 
   void setSendingClient(Client c) {
+    if (privateMixedEnabled && c != widget.room.client) return;
     _draftRevision++;
     _storeInputTimeoutTimer?.cancel();
     // first cancel typing with the old sending client
@@ -1247,19 +1260,22 @@ class ChatController extends State<ChatPageWithRoom>
 
     try {
       final target = room;
-      await ordinaryRoomMedia(target, () => target.sendFileEvent(
-        file,
-        inReplyTo: replyEvent,
-        threadRootEventId: activeThreadId,
-        extraContent: {
-          'info': {...file.info, 'duration': duration},
-          'org.matrix.msc3245.voice': {},
-          'org.matrix.msc1767.audio': {
-            'duration': duration,
-            'waveform': waveform,
+      await ordinaryRoomMedia(
+        target,
+        () => target.sendFileEvent(
+          file,
+          inReplyTo: replyEvent,
+          threadRootEventId: activeThreadId,
+          extraContent: {
+            'info': {...file.info, 'duration': duration},
+            'org.matrix.msc3245.voice': {},
+            'org.matrix.msc1767.audio': {
+              'duration': duration,
+              'waveform': waveform,
+            },
           },
-        },
-      ));
+        ),
+      );
     } catch (e) {
       if (!mounted) return;
       scaffoldMessenger.showSnackBar(
