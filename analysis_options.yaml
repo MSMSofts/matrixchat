@@ -43,6 +43,10 @@ analyzer:
   errors:
     todo: ignore
   exclude:
+    # Independent packages have their own mandatory analysis/test CI jobs.
+    - packages/matrixchat_private/**
+    - packages/matrixchat_private_matrix/**
+    - packages/matrixchat_private_ui/**
     - lib/l10n/*.dart
     - build/**
     - android/**

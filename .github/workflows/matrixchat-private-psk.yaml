@@ -1,0 +1,194 @@
+# SPDX-FileCopyrightText: 2026 MatrixChat contributors
+# SPDX-License-Identifier: AGPL-3.0-or-later
+name: MatrixChat Private PSK Lab
+on:
+  push:
+    branches: [feature/private-psk]
+    paths:
+      - 'packages/matrixchat_private/**'
+      - 'packages/matrixchat_private_matrix/**'
+      - 'packages/matrixchat_private_ui/**'
+      - 'lib/pages/chat/chat.dart'
+      - 'lib/utils/client_manager.dart'
+      - 'pubspec.yaml'
+      - 'pubspec.lock'
+      - 'analysis_options.yaml'
+      - 'android/app/build.gradle.kts'
+      - 'android/app/src/main/AndroidManifest.xml'
+      - '.github/workflows/matrixchat-private-psk.yaml'
+      - 'docs/private-psk.md'
+      - 'scripts/smoke_private_lab_android.sh'
+      - 'tools/verify_private_vectors.py'
+      - 'tools/private_vectors_requirements.txt'
+      - 'integration_test/private_matrix_e2e_test.dart'
+      - 'scripts/run_android_integration.sh'
+      - 'scripts/prepare_integration_test.sh'
+      - 'integration_test/data/integration_users.env'
+      - 'integration_test/data/environment_constants.dart'
+  pull_request:
+    paths:
+      - 'packages/matrixchat_private/**'
+      - 'packages/matrixchat_private_matrix/**'
+      - 'packages/matrixchat_private_ui/**'
+      - 'lib/pages/chat/chat.dart'
+      - 'lib/utils/client_manager.dart'
+      - 'pubspec.yaml'
+      - 'pubspec.lock'
+      - 'analysis_options.yaml'
+      - 'android/app/build.gradle.kts'
+      - 'android/app/src/main/AndroidManifest.xml'
+      - '.github/workflows/matrixchat-private-psk.yaml'
+      - 'docs/private-psk.md'
+      - 'scripts/smoke_private_lab_android.sh'
+      - 'tools/verify_private_vectors.py'
+      - 'tools/private_vectors_requirements.txt'
+      - 'integration_test/private_matrix_e2e_test.dart'
+      - 'scripts/run_android_integration.sh'
+      - 'scripts/prepare_integration_test.sh'
+      - 'integration_test/data/integration_users.env'
+      - 'integration_test/data/environment_constants.dart'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  private-core:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2
+        with:
+          flutter-version-file: .fvmrc
+      - name: Resolve experimental package
+        working-directory: packages/matrixchat_private
+        run: dart pub get --enforce-lockfile
+      - name: Analyze and test
+        working-directory: packages/matrixchat_private
+        run: |
+          dart analyze
+          dart test --reporter expanded
+      - name: Record dependency resolution
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: matrixchat-private-lab-lock
+          path: packages/matrixchat_private/pubspec.lock
+          if-no-files-found: error
+  matrix-bridge:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2
+        with:
+          flutter-version-file: .fvmrc
+      - name: Analyze and test experimental bridge
+        working-directory: packages/matrixchat_private_matrix
+        run: |
+          dart pub get
+          dart analyze
+          dart test --reporter expanded
+          dart --define=MATRIXCHAT_PRIVATE_LAB=true test --reporter expanded
+  private-ui:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2
+        with:
+          flutter-version-file: .fvmrc
+      - name: Analyze and test native experimental UI
+        working-directory: packages/matrixchat_private_ui
+        run: |
+          flutter pub get
+          flutter analyze
+          flutter test
+          flutter test --dart-define=MATRIXCHAT_PRIVATE_LAB=true
+      - name: Verify root dependency lock
+        run: flutter pub get --enforce-lockfile
+  independent-vectors:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Install independent Python crypto test dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libsodium23 python3-venv
+          python3 -m venv "$RUNNER_TEMP/private-vectors-venv"
+          "$RUNNER_TEMP/private-vectors-venv/bin/python" -m pip install --disable-pip-version-check -r tools/private_vectors_requirements.txt
+      - name: Verify MCP1 and MCF1 vectors independently
+        run: |
+          "$RUNNER_TEMP/private-vectors-venv/bin/python" tools/verify_private_vectors.py packages/matrixchat_private/test/known_answer_test.dart
+  private-android:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/feature/private-psk'
+    needs: [private-core, matrix-bridge, private-ui, independent-vectors]
+    runs-on: ubuntu-26.04
+    timeout-minutes: 90
+    env:
+      MATRIXCHAT_CANDIDATE_BUILD: 'true'
+      MATRIXCHAT_PRIVATE_LAB_BUILD: 'true'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2
+        with:
+          flutter-version-file: .fvmrc
+      - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca
+      - run: flutter pub get --enforce-lockfile
+      - name: Validate root app
+        run: |
+          dart format lib/ test/ --set-exit-if-changed
+          dart run license_checker check-licenses -c licenses.yaml --problematic
+          flutter analyze
+          dart run golden_screenshot:download_apple_fonts
+          flutter test
+      - name: Build isolated experimental APK (no release publication)
+        run: |
+          flutter build apk --release --target-platform android-arm,android-arm64,android-x64 --dart-define=MATRIXCHAT_PRIVATE_LAB=true
+          git diff --exit-code pubspec.lock
+      - name: Verify isolated APK identity and signature
+        run: |
+          mkdir -p dist-private
+          cp build/app/outputs/flutter-apk/app-release.apk dist-private/matrixchat-private-lab.apk
+          apksigner=$(find "${ANDROID_HOME}/build-tools" -type f -name apksigner | sort -V | tail -1)
+          aapt=$(find "${ANDROID_HOME}/build-tools" -type f -name aapt | sort -V | tail -1)
+          test -n "$apksigner"
+          test -n "$aapt"
+          test -s dist-private/matrixchat-private-lab.apk
+          "$apksigner" verify --verbose --print-certs dist-private/matrixchat-private-lab.apk
+          "$aapt" dump badging dist-private/matrixchat-private-lab.apk | grep -F "package: name='com.msmsofts.matrixchat.private.lab'"
+          printf '%s\n' 'EXPERIMENTAL ONLY — NOT AUDITED. Disposable accounts and data only.' > dist-private/WARNING.txt
+          printf '%s\n' 'Single universal APK for ARMv7, ARM64 and x86_64. Debug signing is ephemeral; a later build may require uninstalling this lab app first. Never use production accounts or sensitive data.' > dist-private/README.txt
+          git rev-parse HEAD > dist-private/SOURCE.txt
+          cp LICENSE dist-private/LICENSE
+          (cd dist-private && sha256sum *.apk README.txt WARNING.txt SOURCE.txt LICENSE > SHA256SUMS)
+      - name: Enable KVM group permissions
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Install and launch Private Lab APK on Android emulator
+        run: bash scripts/smoke_private_lab_android.sh dist-private/matrixchat-private-lab.apk
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: matrixchat-private-lab-android-${{ github.sha }}
+          path: dist-private/
+          if-no-files-found: error
+          retention-days: 14
+      - name: Upload Android runtime diagnostics
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: matrixchat-private-android-smoke-${{ github.sha }}
+          path: integration-diagnostics/
+          if-no-files-found: warn
+          retention-days: 7

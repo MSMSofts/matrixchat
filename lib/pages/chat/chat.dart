@@ -45,6 +45,8 @@ import 'package:go_router/go_router.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:matrix/matrix.dart';
+import 'package:matrixchat_private_matrix/matrixchat_private_matrix.dart';
+import 'package:matrixchat_private_ui/matrixchat_private_ui.dart';
 import 'package:mime/mime.dart';
 import 'package:pasteboard/pasteboard.dart';
 import 'package:scroll_to_index/scroll_to_index.dart';
@@ -85,6 +87,16 @@ class ChatPage extends StatelessWidget {
           ),
         ),
       );
+    }
+
+    if (privateLabEnabled) {
+      final database = room.client.database;
+      if (kIsWeb || database is! VaultMatrixDatabase) {
+        return const Scaffold(
+          body: Center(child: Text('Private Lab requires native SQLCipher.')),
+        );
+      }
+      return PrivateLabPage(room: room, database: database.vault.database);
     }
 
     return ChatPageWithRoom(

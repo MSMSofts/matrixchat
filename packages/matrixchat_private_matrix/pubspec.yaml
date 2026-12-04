@@ -1,0 +1,16 @@
+# SPDX-FileCopyrightText: 2026 MatrixChat contributors
+# SPDX-License-Identifier: AGPL-3.0-or-later
+name: matrixchat_private_matrix
+description: Experimental native Matrix SDK adapter for the local Private PSK lab.
+version: 0.1.0
+publish_to: none
+environment:
+  sdk: ">=3.11.1 <4.0.0"
+dependencies:
+  matrix: 18.0.0
+  http: ^1.6.0
+  sqflite_common_ffi: 2.4.5
+  matrixchat_private:
+    path: ../matrixchat_private
+dev_dependencies:
+  test: ^1.26.3

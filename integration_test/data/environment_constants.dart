@@ -17,3 +17,8 @@ const passphrase1 = String.fromEnvironment(
   'PASSPHRASE_1',
   defaultValue: '1234567890aB%',
 );
+
+const privateUser1Name = String.fromEnvironment('PRIVATE_USER1_NAME', defaultValue: 'private_alice');
+const privateUser1Pw = String.fromEnvironment('PRIVATE_USER1_PW', defaultValue: 'PrivateAliceInWonderland!');
+const privateUser2Name = String.fromEnvironment('PRIVATE_USER2_NAME', defaultValue: 'private_bob');
+const privateUser2Pw = String.fromEnvironment('PRIVATE_USER2_PW', defaultValue: 'PrivateBobInWonderland!');
