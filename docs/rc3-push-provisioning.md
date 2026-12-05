@@ -63,3 +63,17 @@ and build number is newer. Debug artifacts use ephemeral signing.
 
 This workflow only uploads verified build artifacts; it never creates
 a public Release or bypasses protected environment approvals.
+
+## Enable and verify the protected build
+
+Use repository-level Actions variable MATRIXCHAT_ENABLE_RC3_SIGNED_FCM=true,
+not an environment-only enable variable, because the job condition is evaluated
+before its environment is attached. Keep the Firebase configuration, keystore,
+passwords and key alias in the existing protected environment. Keep the gateway
+URL and pinned public certificate fingerprint in its variables. Never commit
+secrets. Review environment protection and branch restrictions before enabling.
+
+The repository owner can use GitHub Settings > Secrets and variables > Actions
+and Settings > Environments > matrixchat-signing-preview. The workflow can then
+be launched for the RC3 branch, subject to normal GitHub approval requirements.
+A green build is not evidence that real Firebase notifications were delivered.
