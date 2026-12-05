@@ -266,12 +266,17 @@ extension MatrixRtcRoomExtension on Room {
 
     final hasActiveMatrixRtcCall = this.hasActiveMatrixRtcCall;
 
-    var focusUrls = urls ?? getActiveMatrixRtcMembers()
-        .map(
-          (state) =>
-              state.fociPreferred.map((focus) => focus.livekitServiceUrl),
-        )
-        .fold<List<String>>([], (focusUrls, foci) => [...focusUrls, ...foci]);
+    var focusUrls =
+        urls ??
+        getActiveMatrixRtcMembers()
+            .map(
+              (state) =>
+                  state.fociPreferred.map((focus) => focus.livekitServiceUrl),
+            )
+            .fold<List<String>>(
+              [],
+              (focusUrls, foci) => [...focusUrls, ...foci],
+            );
 
     if (focusUrls.isEmpty) {
       focusUrls.addAll(await client.getLiveKitServiceUrls());
