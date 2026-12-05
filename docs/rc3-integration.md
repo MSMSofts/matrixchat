@@ -45,3 +45,7 @@ The existing disposable Synapse/Android integration journey now compiles the mix
 ## Enrollment and ordinary content entry points
 
 Before sticky activation the chat UI now requires fresh two-member, one-verified-device-per-user evidence. Ordinary text/draft/share operations hold the per-room action lease across SDK calls; mixed-mode slash commands cannot bypass it. Forwarding a Private envelope into ordinary rooms and forwarding to a protected room are refused. Previous drafts are retained, not silently deleted. Account recovery and separate Android package migration remain explicit release gates.
+
+## Push registration recovery
+
+Credential-free PR checks now analyze optional Firebase source without provisioning or compiling its Android receiver. Debug builds intentionally omit FCM; signed FCM builds still require exact Android config. Push account selection rejects unknown or ambiguous account metadata rather than choosing an arbitrary first account. UnifiedPush keeps a valid distributor endpoint even when gateway registration is incomplete and remembers the discovered HTTPS gateway for retries. FCM explicitly refreshes its token on registration attempts. Delivery against owner infrastructure remains unverified.

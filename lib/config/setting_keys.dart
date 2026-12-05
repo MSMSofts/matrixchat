@@ -27,6 +27,7 @@ enum AppSettings<T> {
   showNoGoogle<bool>('chat.fluffy.show_no_google', false),
   unifiedPushRegistered<bool>('chat.fluffy.unifiedpush.registered', false),
   unifiedPushEndpoint<String>('chat.fluffy.unifiedpush.endpoint', ''),
+  unifiedPushGateway<String>('matrixchat.unifiedpush.gateway', ''),
   pushNotificationsGatewayUrl<String>(
     'pushNotificationsGatewayUrl',
     String.fromEnvironment('MATRIXCHAT_PUSH_GATEWAY'),

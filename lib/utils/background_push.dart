@@ -364,7 +364,10 @@ class BackgroundPush {
       await _noFcmWarning();
       return;
     }
-    if (_fcmToken?.isEmpty ?? true) {
+    // Refresh on each explicit registration attempt. A cached token can
+    // become invalid after Play Services or app data changes.
+    _fcmToken = null;
+    {
       if (PlatformInfos.isIOS) {
         //<GOOGLE_SERVICES>await firebase.requestPermission();
       }
@@ -373,7 +376,7 @@ class BackgroundPush {
         try {
           await Future.delayed(const Duration(seconds: 1));
           //<GOOGLE_SERVICES>_fcmToken = await firebase.getToken();
-          if (_fcmToken != null) break;
+          if (_fcmToken?.isNotEmpty == true) break;
         } catch (e, s) {
           Logs().w(
             '[Push] cannot get token - try ($i/$max)',
@@ -382,7 +385,7 @@ class BackgroundPush {
           );
         }
       }
-      if (_fcmToken == null) {
+      if (_fcmToken?.isNotEmpty != true) {
         await _noFcmWarning();
         return;
       }
@@ -403,7 +406,10 @@ class BackgroundPush {
     await _initialization;
     final endpoint = AppSettings.unifiedPushEndpoint.value;
     if (PlatformInfos.isAndroid && endpoint.isNotEmpty) {
-      final gateway = AppSettings.pushNotificationsGatewayUrl.value;
+      final discovered = AppSettings.unifiedPushGateway.value;
+      final gateway = ServiceEndpointPolicy.permitsPushGateway(discovered)
+          ? discovered
+          : AppSettings.pushNotificationsGatewayUrl.value;
       var ok = clients.any((client) => client.isLogged());
       for (final client in clients.where((client) => client.isLogged())) {
         final registered = await _registerPusher(
@@ -433,6 +439,8 @@ class BackgroundPush {
       Logs().w('[Push] Rejected insecure distributor endpoint.');
       return;
     }
+    await AppSettings.unifiedPushEndpoint.setItem(newEndpoint);
+    await AppSettings.unifiedPushGateway.setItem('');
     var endpoint = AppSettings.pushNotificationsGatewayUrl.value;
     try {
       final url = Uri.parse(newEndpoint)
@@ -454,7 +462,10 @@ class BackgroundPush {
         if (res['gateway'] == 'matrix' ||
             (res['unifiedpush'] is Map &&
                 res['unifiedpush']['gateway'] == 'matrix')) {
-          endpoint = url;
+          if (ServiceEndpointPolicy.permitsPushGateway(url)) {
+            endpoint = url;
+            await AppSettings.unifiedPushGateway.setItem(url);
+          }
         }
       } finally {
         client.close();
@@ -490,6 +501,7 @@ class BackgroundPush {
     await AppSettings.unifiedPushEndpoint.setItem(
       AppSettings.unifiedPushEndpoint.defaultValue,
     );
+    await AppSettings.unifiedPushGateway.setItem('');
     await AppSettings.unifiedPushRegistered.setItem(false);
   }
 
