@@ -217,10 +217,7 @@ extension MatrixRtcRoomExtension on Room {
     required int index,
     required String memberId,
     required List<DeviceKeys> deviceKeys,
-  }) async {
-    if (!await permitsOrdinaryRoom(this)) {
-      throw StateError('Call keys blocked by Private room policy.');
-    }
+  }) => ordinaryRoomAction(this, () async {
     if (deviceKeys.isEmpty) {
       Logs().d('No devices to share call keys with');
       return;
@@ -253,15 +250,12 @@ extension MatrixRtcRoomExtension on Room {
         ),
       ).toJson(),
     );
-  }
+  });
 
   Future<MatrixRtcCredentials> joinMatrixRtcCall({
     MatrixRtcCallIntent intent = MatrixRtcCallIntent.video,
     List<String>? urls,
-  }) async {
-    if (!await permitsOrdinaryRoom(this)) {
-      throw StateError('Call denied by Private room policy.');
-    }
+  }) => ordinaryRoomAction(this, () async {
     await postLoad();
     if (ownMatrixRtcMembership != null) {
       Logs().w(
@@ -365,7 +359,7 @@ extension MatrixRtcRoomExtension on Room {
       }
     }
     throw StateError('Unable to authenticate to an RTC service.');
-  }
+  });
 
   Future<void> leaveMatrixRtcCall() async {
     await client.setRoomStateWithKey(

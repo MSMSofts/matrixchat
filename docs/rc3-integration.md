@@ -53,3 +53,5 @@ Credential-free PR checks now analyze optional Firebase source without provision
 ## Ordinary calls and Private separation
 
 Mixed-mode call initialization now acquires an ordinary-room reservation before native camera/RTC initialization. Room activation is denied during ordinary call operations and active Matrix RTC membership; call-key and join helpers check room policy, and ordinary incoming-call notifications are restored only for known ordinary rooms. Private calls are deliberately unsupported; no PSK is sent through RTC. Cleanup failure retains a reservation rather than authorizing activation. Unit tests cover reservation denial and idempotent release. Physical-device and cross-isolate RTC lifecycle testing remains required; no claim of audited Private calling support.
+
+Call cleanup now waits for initialization and connection tasks before releasing ordinary-room reservations, serializes cleanup, and blocks further key rotation while closing. The RTC key share and join operations also hold individual ordinary-room action reservations. Unconfirmed cleanup still fails closed. These changes require real call lifecycle regression testing before release.

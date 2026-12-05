@@ -58,9 +58,24 @@ class CallViewModel extends ValueNotifier<CallViewModelState> {
   lk.BaseKeyProvider? _keyProvider;
   void Function()? _releaseOrdinaryRoom;
   bool _disposed = false;
+  bool _closing = false;
+  late final Future<void> _initTask;
+  Future<void>? _connectTask;
+  Future<void>? _cleanupTask;
 
   CallViewModel({required this.room}) : super(CallViewModelState()) {
-    _init();
+    _initTask = _init().catchError((Object error, StackTrace stack) {
+      Logs().w('Call initialization failed.');
+      if (!_closing && !_disposed) {
+        value.error = StateError('Unable to initialize a secure call.');
+        notifyListeners();
+      }
+    });
+  }
+
+  @override
+  void notifyListeners() {
+    if (!_disposed) super.notifyListeners();
   }
 
   void setFocusedTrack(String trackId) {
@@ -74,6 +89,7 @@ class CallViewModel extends ValueNotifier<CallViewModelState> {
   }
 
   Future<void> _onCallEncryptionKeys(CallKeysEvent event) async {
+    if (_closing || _disposed) return;
     try {
       final callKeys = event.callKeysContent;
       final keyProvider = _keyProvider;
@@ -125,6 +141,7 @@ class CallViewModel extends ValueNotifier<CallViewModelState> {
 
   Future<void> _createKeyAndShare({bool forceRotate = false}) =>
       _callKeyLock.synchronized(() async {
+        if (_closing || _disposed) return;
         await _shareCallKey(forceRotate: forceRotate);
       });
 
@@ -225,14 +242,16 @@ class CallViewModel extends ValueNotifier<CallViewModelState> {
           throw StateError('Private policy unavailable');
         }
         final release = await client.reserveOrdinaryRoom(room.id);
-        if (_disposed) {
+        if (_disposed || _closing) {
           release();
           return;
         }
         _releaseOrdinaryRoom = release;
       } catch (_) {
         if (!_disposed) {
-          value.error = StateError('Ordinary calls are disabled in Private rooms.');
+          value.error = StateError(
+            'Ordinary calls are disabled in Private rooms.',
+          );
           notifyListeners();
         }
         return;
@@ -243,7 +262,9 @@ class CallViewModel extends ValueNotifier<CallViewModelState> {
     );
 
     await WakelockPlus.enable();
+    if (_closing || _disposed) return;
     await lk.LiveKitClient.initialize();
+    if (_closing || _disposed) return;
 
     // kHKDF matches the key derivation used by element-web's LiveKit JS SDK
     final keyProviderOptions = rtc.KeyProviderOptions(
@@ -315,11 +336,13 @@ class CallViewModel extends ValueNotifier<CallViewModelState> {
     });
 
     liveKitRoom.addListener(notifyListeners);
+    if (_closing || _disposed) return;
 
     if (room.isDirectChat && room.hasActiveMatrixRtcCall) {
       await connect();
     } else {
       value.localVideoTrack = await lk.LocalVideoTrack.createCameraTrack();
+      if (_closing || _disposed) return;
       if (room.getActiveMatrixRtcMembers().firstOrNull?.callIntent == .voice) {
         value.localVideoTrack?.mute();
       }
@@ -387,10 +410,18 @@ class CallViewModel extends ValueNotifier<CallViewModelState> {
     }
   }
 
-  Future<void> connect() async {
-    if (_disposed || (privateLabEnabled && _releaseOrdinaryRoom == null)) {
-      return;
+  Future<void> connect() {
+    if (_disposed ||
+        _closing ||
+        (privateLabEnabled && _releaseOrdinaryRoom == null)) {
+      return Future<void>.value();
     }
+    return _connectTask ??= _connect().whenComplete(() {
+      _connectTask = null;
+    });
+  }
+
+  Future<void> _connect() async {
     try {
       value.isLoading = true;
       notifyListeners();
@@ -411,8 +442,11 @@ class CallViewModel extends ValueNotifier<CallViewModelState> {
         );
       }
 
+      if (_closing || _disposed) return;
       timeline = await room.getTimeline(onInsert: _onNewTimelineEvent);
+      if (_closing || _disposed) return;
       final credentials = await room.joinMatrixRtcCall(intent: intent);
+      if (_closing || _disposed) return;
       _onCallMembersChanged = room.client.onSync.stream
           .where(
             (syncUpdate) => [
@@ -427,6 +461,7 @@ class CallViewModel extends ValueNotifier<CallViewModelState> {
             });
           });
       await _createKeyAndShare();
+      if (_closing || _disposed) return;
 
       final startWithVideo =
           !(value.localVideoTrack?.muted ?? intent == .voice);
@@ -449,6 +484,7 @@ class CallViewModel extends ValueNotifier<CallViewModelState> {
         ),
       );
 
+      if (_closing || _disposed) return;
       _rotateCallKeyTimer?.cancel();
       _rotateCallKeyTimer = Timer.periodic(const Duration(minutes: 10), (_) {
         _createKeyAndShare(forceRotate: true).catchError((Object _) {
@@ -457,6 +493,7 @@ class CallViewModel extends ValueNotifier<CallViewModelState> {
       });
       _resendCallMemberState?.cancel();
       _resendCallMemberState = Timer.periodic(const Duration(hours: 1), (_) {
+        if (_closing || _disposed) return;
         final ownMembership = room.ownMatrixRtcMembership;
         if (ownMembership == null) {
           _resendCallMemberState?.cancel();
@@ -510,25 +547,58 @@ class CallViewModel extends ValueNotifier<CallViewModelState> {
     }
   }
 
-  Future<void> close(BuildContext context) async {
-    _playLeaveSound();
+  Future<void> _finishCall() {
+    _closing = true;
+    return _cleanupTask ??= _cleanupCall();
+  }
+
+  Future<void> _cleanupCall() async {
+    // No Private activation until in-flight initialization and connection
+    // have actually stopped and native media resources have been released.
+    await _initTask;
+    await _connectTask;
+    _rotateCallKeyTimer?.cancel();
+    _resendCallMemberState?.cancel();
+    await _onCallEncryptionKeysSub?.cancel();
+    await _onCallMembersChanged?.cancel();
+    await _callKeyLock.synchronized(() async {});
+    timeline?.cancelSubscriptions();
+    final lastKey = _lastKey;
+    if (lastKey != null) lastKey.fillRange(0, lastKey.length, 0);
+    _lastKey = null;
+
+    final localVideoTrack = value.localVideoTrack;
+    value.localVideoTrack = null;
+    if (localVideoTrack != null) {
+      localVideoTrack.removeListener(notifyListeners);
+      await localVideoTrack.stop();
+      await localVideoTrack.dispose();
+    }
     final liveKitRoom = value.room;
     if (liveKitRoom != null) {
       liveKitRoom.removeListener(notifyListeners);
-      await showFutureLoadingDialog(
-        context: context,
-        future: () async {
-          if (liveKitRoom.connectionState != lk.ConnectionState.disconnected) {
-            await liveKitRoom.disconnect();
-          }
-          await liveKitRoom.dispose();
-          value.room = null;
-          if (room.ownMatrixRtcMembership != null) {
-            await room.leaveMatrixRtcCall();
-          }
-        },
-      );
+      if (liveKitRoom.connectionState != lk.ConnectionState.disconnected) {
+        await liveKitRoom.disconnect();
+      }
+      await liveKitRoom.dispose();
+      value.room = null;
     }
+    if (room.ownMatrixRtcMembership != null) {
+      await room.leaveMatrixRtcCall();
+    }
+    final callKitId = this.callKitId;
+    if (callKitId != null) {
+      await FlutterCallkitIncoming.endCall(callKitId);
+    }
+    await _audioPlayer.dispose();
+    await WakelockPlus.disable();
+    // If any cleanup step throws, retain the reservation (fail closed).
+    _releaseOrdinaryRoom?.call();
+    _releaseOrdinaryRoom = null;
+  }
+
+  Future<void> close(BuildContext context) async {
+    await showFutureLoadingDialog(context: context, future: _finishCall);
     if (context.mounted) {
       Matrix.of(context).activeCallRoomId.value = null;
     }
@@ -537,45 +607,9 @@ class CallViewModel extends ValueNotifier<CallViewModelState> {
   @override
   void dispose() {
     _disposed = true;
-    _onCallEncryptionKeysSub?.cancel();
-    _onCallMembersChanged?.cancel();
-    _resendCallMemberState?.cancel();
-    _rotateCallKeyTimer?.cancel();
-    final lastKey = _lastKey;
-    if (lastKey != null) lastKey.fillRange(0, lastKey.length, 0);
-    _lastKey = null;
-    timeline?.cancelSubscriptions();
-    value.localVideoTrack?.dispose();
-    final callKitId = this.callKitId;
-    if (callKitId != null) {
-      FlutterCallkitIncoming.endCall(callKitId);
-    }
-    final liveKitRoom = value.room;
-    final release = _releaseOrdinaryRoom;
-    _releaseOrdinaryRoom = null;
-    if (liveKitRoom != null) {
-      liveKitRoom.removeListener(notifyListeners);
-      unawaited(() async {
-        try {
-          if (liveKitRoom.connectionState != lk.ConnectionState.disconnected) {
-            await liveKitRoom.disconnect();
-          }
-          await liveKitRoom.dispose();
-          if (room.ownMatrixRtcMembership != null) {
-            await room.leaveMatrixRtcCall();
-          }
-        } catch (_) {
-          Logs().w('Call cleanup could not be confirmed.');
-          // Retain a mixed-mode reservation if cleanup cannot be confirmed.
-          return;
-        }
-        release?.call();
-      }());
-    } else {
-      release?.call();
-    }
-    _audioPlayer.dispose();
-    WakelockPlus.disable();
+    unawaited(_finishCall().catchError((Object error, StackTrace stack) {
+      Logs().w('Call cleanup could not be confirmed.');
+    }));
     super.dispose();
   }
 
@@ -583,6 +617,7 @@ class CallViewModel extends ValueNotifier<CallViewModelState> {
     AudioSource audioSource, {
     LoopMode loopMode = .off,
   }) async {
+    if (_closing || _disposed) return;
     if (_audioPlayer.playing) await _audioPlayer.stop();
     await _audioPlayer.setAudioSource(audioSource);
     if (_audioPlayer.loopMode != loopMode) {
