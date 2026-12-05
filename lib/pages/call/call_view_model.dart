@@ -27,6 +27,7 @@ import 'package:just_audio/just_audio.dart';
 import 'package:livekit_client/livekit_client.dart' as lk;
 import 'package:material_ui/material_ui.dart';
 import 'package:matrix/matrix.dart';
+import 'package:matrixchat_private_matrix/matrixchat_private_matrix.dart';
 import 'package:synchronized/synchronized.dart';
 import 'package:wakelock_plus/wakelock_plus.dart';
 
@@ -55,6 +56,8 @@ class CallViewModel extends ValueNotifier<CallViewModelState> {
   Uint8List? _lastKey;
 
   lk.BaseKeyProvider? _keyProvider;
+  void Function()? _releaseOrdinaryRoom;
+  bool _disposed = false;
 
   CallViewModel({required this.room}) : super(CallViewModelState()) {
     _init();
@@ -215,6 +218,26 @@ class CallViewModel extends ValueNotifier<CallViewModelState> {
   }
 
   Future<void> _init() async {
+    if (privateLabEnabled) {
+      final client = room.client;
+      try {
+        if (client is! PrivateLabClient) {
+          throw StateError('Private policy unavailable');
+        }
+        final release = await client.reserveOrdinaryRoom(room.id);
+        if (_disposed) {
+          release();
+          return;
+        }
+        _releaseOrdinaryRoom = release;
+      } catch (_) {
+        if (!_disposed) {
+          value.error = StateError('Ordinary calls are disabled in Private rooms.');
+          notifyListeners();
+        }
+        return;
+      }
+    }
     _onCallEncryptionKeysSub = room.client.onCallEncryptionKeys.listen(
       _onCallEncryptionKeys,
     );
@@ -365,6 +388,9 @@ class CallViewModel extends ValueNotifier<CallViewModelState> {
   }
 
   Future<void> connect() async {
+    if (_disposed || (privateLabEnabled && _releaseOrdinaryRoom == null)) {
+      return;
+    }
     try {
       value.isLoading = true;
       notifyListeners();
@@ -510,6 +536,7 @@ class CallViewModel extends ValueNotifier<CallViewModelState> {
 
   @override
   void dispose() {
+    _disposed = true;
     _onCallEncryptionKeysSub?.cancel();
     _onCallMembersChanged?.cancel();
     _resendCallMemberState?.cancel();
@@ -524,13 +551,28 @@ class CallViewModel extends ValueNotifier<CallViewModelState> {
       FlutterCallkitIncoming.endCall(callKitId);
     }
     final liveKitRoom = value.room;
+    final release = _releaseOrdinaryRoom;
+    _releaseOrdinaryRoom = null;
     if (liveKitRoom != null) {
       liveKitRoom.removeListener(notifyListeners);
-      if (liveKitRoom.connectionState != lk.ConnectionState.disconnected) {
-        liveKitRoom.disconnect();
-      }
-      liveKitRoom.dispose();
-      room.leaveMatrixRtcCall();
+      unawaited(() async {
+        try {
+          if (liveKitRoom.connectionState != lk.ConnectionState.disconnected) {
+            await liveKitRoom.disconnect();
+          }
+          await liveKitRoom.dispose();
+          if (room.ownMatrixRtcMembership != null) {
+            await room.leaveMatrixRtcCall();
+          }
+        } catch (_) {
+          Logs().w('Call cleanup could not be confirmed.');
+          // Retain a mixed-mode reservation if cleanup cannot be confirmed.
+          return;
+        }
+        release?.call();
+      }());
+    } else {
+      release?.call();
     }
     _audioPlayer.dispose();
     WakelockPlus.disable();

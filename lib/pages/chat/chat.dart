@@ -164,6 +164,10 @@ class _RoomModePageState extends State<_RoomModePage> {
     if (!mounted || consent != OkCancelResult.ok || _activating) return;
     setState(() => _activating = true);
     try {
+      if (widget.room.hasActiveMatrixRtcCall ||
+          Matrix.of(context).activeCallRoomId.value == widget.room.id) {
+        throw StateError('Close the active call before Private activation.');
+      }
       await client.checkPrivateEnrollment(widget.room);
       if (!mounted) return;
       await client.activatePrivateRoom(widget.room.id);

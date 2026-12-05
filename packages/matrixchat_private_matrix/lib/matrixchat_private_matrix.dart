@@ -383,24 +383,42 @@ final class PrivateLabClient extends Client {
     }
   }
 
-  Future<T> _ordinary<T>(String roomId, Future<T> Function() action) async {
-    if (!privateLabEnabled) return action();
+  /// Reserve an ordinary room for the lifetime of a call or other operation.
+  /// The idempotent release prevents activation while ordinary work is live.
+  Future<void Function()> reserveOrdinaryRoom(String roomId) async {
+    if (!privateLabEnabled) return () {};
     if (!privateMixedEnabled || _activating.contains(roomId)) {
       throw StateError('Ordinary action denied by Private policy');
     }
     _ordinaryInFlight.update(roomId, (n) => n + 1, ifAbsent: () => 1);
-    try {
-      if (await roomMode(roomId) != PrivateRoomMode.ordinary) {
-        throw StateError('Ordinary action denied for protected room');
-      }
-      return await action();
-    } finally {
+    var released = false;
+    void release() {
+      if (released) return;
+      released = true;
       final remaining = _ordinaryInFlight[roomId]! - 1;
       if (remaining == 0) {
         _ordinaryInFlight.remove(roomId);
       } else {
         _ordinaryInFlight[roomId] = remaining;
       }
+    }
+    try {
+      if (await roomMode(roomId) != PrivateRoomMode.ordinary) {
+        throw StateError('Ordinary action denied for protected room');
+      }
+      return release;
+    } catch (_) {
+      release();
+      rethrow;
+    }
+  }
+
+  Future<T> _ordinary<T>(String roomId, Future<T> Function() action) async {
+    final release = await reserveOrdinaryRoom(roomId);
+    try {
+      return await action();
+    } finally {
+      release();
     }
   }
 
@@ -543,4 +561,12 @@ Future<T> ordinaryRoomAction<T>(Room room, Future<T> Function() action) {
   if (client is PrivateLabClient) return client.ordinaryRoomAction(room.id, action);
   if (privateLabEnabled) throw StateError('Private room policy unavailable');
   return action();
+}
+
+/// Fail closed for a protected room or unavailable local storage.
+Future<bool> permitsOrdinaryRoom(Room room) async {
+  if (!privateLabEnabled) return true;
+  final client = room.client;
+  return client is PrivateLabClient &&
+      await client.roomMode(room.id) == PrivateRoomMode.ordinary;
 }

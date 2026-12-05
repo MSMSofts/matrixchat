@@ -49,3 +49,7 @@ Before sticky activation the chat UI now requires fresh two-member, one-verified
 ## Push registration recovery
 
 Credential-free PR checks now analyze optional Firebase source without provisioning or compiling its Android receiver. Debug builds intentionally omit FCM; signed FCM builds still require exact Android config. Push account selection rejects unknown or ambiguous account metadata rather than choosing an arbitrary first account. UnifiedPush keeps a valid distributor endpoint even when gateway registration is incomplete and remembers the discovered HTTPS gateway for retries. FCM explicitly refreshes its token on registration attempts. Delivery against owner infrastructure remains unverified.
+
+## Ordinary calls and Private separation
+
+Mixed-mode call initialization now acquires an ordinary-room reservation before native camera/RTC initialization. Room activation is denied during ordinary call operations and active Matrix RTC membership; call-key and join helpers check room policy, and ordinary incoming-call notifications are restored only for known ordinary rooms. Private calls are deliberately unsupported; no PSK is sent through RTC. Cleanup failure retains a reservation rather than authorizing activation. Unit tests cover reservation denial and idempotent release. Physical-device and cross-isolate RTC lifecycle testing remains required; no claim of audited Private calling support.

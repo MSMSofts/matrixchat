@@ -172,11 +172,11 @@ Future<void> _tryPushHelper(
     return;
   }
 
-  if (!privateLabEnabled &&
-      event.type == RtcNotificationContent.eventType &&
+  if (event.type == RtcNotificationContent.eventType &&
       event.tryParseRtcNotificationContent()?.notificationType == .ring &&
-      PlatformInfos.isMobile) {
-    _showIncomingCall(event, l10n);
+      PlatformInfos.isMobile &&
+      await permitsOrdinaryRoom(event.room)) {
+    await _showIncomingCall(event, l10n);
     return;
   }
 

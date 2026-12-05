@@ -84,6 +84,11 @@ void main() {
       await expectLater(client.activatePrivateRoom(normal), throwsStateError);
       release.complete();
       await pending;
+      final releaseCall = await client.reserveOrdinaryRoom(normal);
+      await expectLater(client.activatePrivateRoom(normal), throwsStateError);
+      await expectLater(client.reserveOrdinaryRoom(secret), throwsStateError);
+      releaseCall();
+      releaseCall();
       await client.activatePrivateRoom(normal);
       expect(await client.roomMode(normal), PrivateRoomMode.private);
       store.fail = true;

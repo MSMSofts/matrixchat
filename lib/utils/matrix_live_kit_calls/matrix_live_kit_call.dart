@@ -13,6 +13,7 @@ import 'package:fluffychat/security/rtc_security.dart';
 import 'package:fluffychat/utils/matrix_live_kit_calls/call_keys_event_content.dart';
 import 'package:fluffychat/utils/matrix_live_kit_calls/matrix_live_kit_call_member.dart';
 import 'package:matrix/matrix.dart' hide Result;
+import 'package:matrixchat_private_matrix/matrixchat_private_matrix.dart';
 
 extension MatrixRtcClientExtension on Client {
   Future<List<String>> getLiveKitServiceUrls() async {
@@ -217,6 +218,9 @@ extension MatrixRtcRoomExtension on Room {
     required String memberId,
     required List<DeviceKeys> deviceKeys,
   }) async {
+    if (!await permitsOrdinaryRoom(this)) {
+      throw StateError('Call keys blocked by Private room policy.');
+    }
     if (deviceKeys.isEmpty) {
       Logs().d('No devices to share call keys with');
       return;
@@ -255,6 +259,9 @@ extension MatrixRtcRoomExtension on Room {
     MatrixRtcCallIntent intent = MatrixRtcCallIntent.video,
     List<String>? urls,
   }) async {
+    if (!await permitsOrdinaryRoom(this)) {
+      throw StateError('Call denied by Private room policy.');
+    }
     await postLoad();
     if (ownMatrixRtcMembership != null) {
       Logs().w(
