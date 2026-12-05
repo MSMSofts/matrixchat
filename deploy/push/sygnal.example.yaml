@@ -1,0 +1,13 @@
+# SPDX-FileCopyrightText: 2026 MatrixChat contributors
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Sample only; operator must set the actual Firebase project ID and credential path.
+# Based on https://github.com/matrix-org/sygnal/blob/main/sygnal.yaml.sample
+http:
+  bind_addresses: ['127.0.0.1']
+  port: 5000
+apps:
+  com.msmsofts.matrixchat.mixed.preview:
+    type: gcm
+    api_version: v1
+    project_id: REPLACE_WITH_OWNER_FIREBASE_PROJECT_ID
+    service_account_file: /etc/sygnal/credentials/fcm-service-account.json

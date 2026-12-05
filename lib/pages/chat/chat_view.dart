@@ -252,6 +252,12 @@ class ChatView extends StatelessWidget {
                         icon: Icon(Icons.call_outlined),
                         onPressed: controller.startOrJoinVideoCall,
                       ),
+                    if (controller.onActivatePrivate != null)
+                      IconButton(
+                        icon: const Icon(Icons.lock_outline),
+                        tooltip: 'Activate Private',
+                        onPressed: controller.onActivatePrivate,
+                      ),
                     ChatSettingsPopupMenu(controller.room, true),
                   ],
                 ],

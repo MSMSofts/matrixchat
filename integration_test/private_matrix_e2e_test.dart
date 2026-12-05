@@ -107,6 +107,28 @@ void main() {
       expect(alice.deviceID, isNotNull);
       expect(bob.deviceID, isNotNull);
 
+      // In the mixed build, create an ordinary encrypted chat first and
+      // verify that normal messages survive through the actual Matrix SDK.
+      String? ordinaryRoomId;
+      if (privateMixedEnabled) {
+        final id = await alice.startDirectChat(
+          bob.userID!,
+          enableEncryption: true,
+          skipExistingChat: true,
+        );
+        await bob.oneShotSync(timeout: const Duration(seconds: 10));
+        final ordinaryInvite = bob.getRoomById(id);
+        if (ordinaryInvite == null) throw StateError('Ordinary invite missing');
+        if (ordinaryInvite.membership != Membership.join) {
+          await ordinaryInvite.join();
+        }
+        await bob.oneShotSync(timeout: const Duration(seconds: 10));
+        await alice.oneShotSync(timeout: const Duration(seconds: 10));
+        expect(await alice.roomMode(id), PrivateRoomMode.ordinary);
+        expect(await bob.roomMode(id), PrivateRoomMode.ordinary);
+        ordinaryRoomId = id;
+      }
+
       final roomId = await alice.startDirectChat(
         bob.userID!,
         enableEncryption: true,
@@ -142,6 +164,22 @@ void main() {
       expect(alicePeer.ed25519, bobLocal.ed25519);
       expect(aliceLocal.curve25519, bobPeer.curve25519);
       expect(alicePeer.curve25519, bobLocal.curve25519);
+
+      if (privateMixedEnabled) {
+        final ordinaryAlice = alice.getRoomById(ordinaryRoomId!)!;
+        final ordinaryBob = bob.getRoomById(ordinaryRoomId)!;
+        expect(ordinaryRoomId, isNot(roomId));
+        const text = 'ordinary encrypted chat before private opt-in';
+        final id = await ordinaryAlice.sendTextEvent(text);
+        if (id == null) throw StateError('Ordinary send was not acknowledged');
+        final event = await _waitForEvent(ordinaryBob, bob, id);
+        expect(event.body, text);
+        await alice.activatePrivateRoom(roomId);
+        await bob.activatePrivateRoom(roomId);
+        expect(await alice.roomMode(roomId), PrivateRoomMode.private);
+        expect(await bob.roomMode(roomId), PrivateRoomMode.private);
+        expect(await alice.roomMode(ordinaryRoomId), PrivateRoomMode.ordinary);
+      }
 
       final transportAlice = MatrixPrivateTransport(
         room: roomAlice, local: aliceLocal, peer: alicePeer,
@@ -238,6 +276,24 @@ void main() {
       );
       expect(receivedFile.info.name, 'گزارش-محرمانه.bin');
       expect(receivedFile.bytes, fileBytes);
+      if (privateMixedEnabled) {
+        final ordinaryAlice = alice.getRoomById(ordinaryRoomId!)!;
+        final ordinaryBob = bob.getRoomById(ordinaryRoomId)!;
+        const text = 'ordinary encrypted chat after private opt-in';
+        final id = await ordinaryAlice.sendTextEvent(text);
+        if (id == null) throw StateError('Ordinary send was not acknowledged');
+        final event = await _waitForEvent(ordinaryBob, bob, id);
+        expect(event.body, text);
+        final ordinaryFileId = await ordinaryRoomMedia(ordinaryAlice,
+            () => ordinaryAlice.sendFileEvent(MatrixFile(
+              bytes: fileBytes, name: 'ordinary-test.bin',
+              mimeType: 'application/octet-stream',
+            )));
+        if (ordinaryFileId == null) throw StateError('Ordinary attachment not acknowledged');
+        final ordinaryFile = await _waitForEvent(ordinaryBob, bob, ordinaryFileId);
+        expect(ordinaryFile.content['msgtype'], 'm.file');
+        expect(await alice.roomMode(roomId), PrivateRoomMode.private);
+      }
     } finally {
       receivedFile?.destroy();
       vaultAlice?.dispose();

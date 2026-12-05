@@ -18,7 +18,10 @@ abstract class AppConfig {
   static const String deepLinkPrefix = 'im.fluffychat://chat/';
   static const String schemePrefix = 'matrix:';
   static const String pushNotificationsChannelId = 'fluffychat_push';
-  static const String pushNotificationsAppId = 'com.msmsofts.matrixchat';
+  static const String pushNotificationsAppId = String.fromEnvironment(
+    'MATRIXCHAT_PUSH_APP_ID',
+    defaultValue: 'com.msmsofts.matrixchat',
+  );
   static const double borderRadius = 18.0;
   static const double spaceBorderRadius = 11.0;
   static const double columnWidth = 360.0;

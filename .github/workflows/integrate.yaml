@@ -31,7 +31,8 @@ jobs:
       - name: Check if pubspec.lock is up to date
         run: git diff --exit-code pubspec.lock
       - name: Check formatting
-        run: dart format lib/ test/ --set-exit-if-changed
+        run: |
+          dart format lib/ test/ --set-exit-if-changed || { git diff -- lib/ test/; exit 1; }
       - name: Check license compliance
         run: dart run license_checker check-licenses -c licenses.yaml --problematic
       - name: Check for unused translations
@@ -54,8 +55,8 @@ jobs:
             echo "❌ Found commented-out Dart code ending with semicolon."
             exit 1
           fi
-      - name: Add Firebase Messaging
-        run: ./scripts/add-firebase-messaging.sh
+      - name: Analyze optional Firebase integration (no credentials or APK)
+        run: ./scripts/add-firebase-messaging.sh --analysis-only
       - run: flutter analyze
 
   flutter_tests:
@@ -98,7 +99,7 @@ jobs:
             ~/.gradle/wrapper
           key: gradle-${{ runner.os }}-${{ hashFiles('**/*.gradle*', '**/gradle-wrapper.properties') }}
           restore-keys: gradle-${{ runner.os }}-
-      - run: ./scripts/add-firebase-messaging.sh
+      - run: flutter pub get --enforce-lockfile
       - run: flutter build apk --debug --target-platform android-x64
       - name: Upload Debug APK
         uses: actions/upload-artifact@v7
@@ -156,8 +157,7 @@ jobs:
           cache: true
       - name: Use specific XCode version
         run: sudo xcode-select --switch /Applications/Xcode_26.3.app
-      - run: ./scripts/add-firebase-messaging.sh
-      - run: flutter pub get
+      - run: flutter pub get --enforce-lockfile
       - run: flutter build ios --no-codesign
 
   build_debug_macos:

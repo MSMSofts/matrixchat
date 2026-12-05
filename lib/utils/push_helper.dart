@@ -12,6 +12,7 @@ import 'package:collection/collection.dart';
 import 'package:fluffychat/config/app_config.dart';
 import 'package:fluffychat/config/setting_keys.dart';
 import 'package:fluffychat/l10n/l10n.dart';
+import 'package:fluffychat/security/push_account_policy.dart';
 import 'package:fluffychat/utils/call_kit_params.dart';
 import 'package:fluffychat/utils/client_manager.dart';
 import 'package:fluffychat/utils/matrix_live_kit_calls/matrix_live_kit_call.dart';
@@ -28,6 +29,7 @@ import 'package:flutter_shortcuts_new/flutter_shortcuts_new.dart';
 import 'package:http/http.dart' as http;
 import 'package:material_ui/material_ui.dart';
 import 'package:matrix/matrix.dart' hide Result;
+import 'package:matrixchat_private_matrix/matrixchat_private_matrix.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:synchronized/synchronized.dart';
 
@@ -114,27 +116,19 @@ Future<void> _tryPushHelper(
   final isBackgroundMessage = clients == null;
   Logs().v('Push helper has been started (background=$isBackgroundMessage).');
 
-  final clientName = notification.clientName;
   final store = await AppSettings.init();
-  // Push input must never create an unknown local account or database.
-  if (clientName != null &&
-      !(store.getStringList(ClientManager.clientNamespace) ?? []).contains(
-        clientName,
-      ) &&
-      !(clients?.any((client) => client.clientName == clientName) ?? false)) {
+  final known = <String>{
+    ...?store.getStringList(ClientManager.clientNamespace),
+    ...?clients?.map((client) => client.clientName),
+  };
+  final clientName = PushAccountPolicy.resolve(notification.clientName, known);
+  if (clientName == null) {
+    Logs().w('Push account unknown or ambiguous; delivery ignored.');
     return;
   }
-
-  final client = clientName == null
-      ? (clients?.first ??
-            (await ClientManager.getClients(
-              initialize: false,
-              store: store,
-            )).first)
-      : (clients?.firstWhereOrNull(
-              (client) => client.clientName == clientName,
-            ) ??
-            await ClientManager.createClient(clientName, store));
+  final client =
+      clients?.firstWhereOrNull((client) => client.clientName == clientName) ??
+      await ClientManager.createClient(clientName, store);
 
   lastReceivedPushNotification[client.clientName] = DateTime.now();
 
@@ -162,7 +156,7 @@ Future<void> _tryPushHelper(
           .catchError((_) => null);
       await cancelNotificationsOnSync(
         client.onSync.value!,
-        clientName!,
+        clientName,
         client.userID!,
         l10n,
         flutterLocalNotificationsPlugin,
@@ -180,8 +174,9 @@ Future<void> _tryPushHelper(
 
   if (event.type == RtcNotificationContent.eventType &&
       event.tryParseRtcNotificationContent()?.notificationType == .ring &&
-      PlatformInfos.isMobile) {
-    _showIncomingCall(event, l10n);
+      PlatformInfos.isMobile &&
+      await permitsOrdinaryRoom(event.room)) {
+    await _showIncomingCall(event, l10n);
     return;
   }
 
@@ -192,7 +187,7 @@ Future<void> _tryPushHelper(
     return;
   }
 
-  if (AppSettings.privateNotifications.value) {
+  if (privateLabEnabled || AppSettings.privateNotifications.value) {
     await flutterLocalNotificationsPlugin.show(
       id: notification.notificationId,
       title: AppSettings.applicationName.value,

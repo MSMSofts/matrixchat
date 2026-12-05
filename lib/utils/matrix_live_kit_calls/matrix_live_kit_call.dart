@@ -13,6 +13,7 @@ import 'package:fluffychat/security/rtc_security.dart';
 import 'package:fluffychat/utils/matrix_live_kit_calls/call_keys_event_content.dart';
 import 'package:fluffychat/utils/matrix_live_kit_calls/matrix_live_kit_call_member.dart';
 import 'package:matrix/matrix.dart' hide Result;
+import 'package:matrixchat_private_matrix/matrixchat_private_matrix.dart';
 
 extension MatrixRtcClientExtension on Client {
   Future<List<String>> getLiveKitServiceUrls() async {
@@ -216,7 +217,7 @@ extension MatrixRtcRoomExtension on Room {
     required int index,
     required String memberId,
     required List<DeviceKeys> deviceKeys,
-  }) async {
+  }) => ordinaryRoomAction(this, () async {
     if (deviceKeys.isEmpty) {
       Logs().d('No devices to share call keys with');
       return;
@@ -249,12 +250,12 @@ extension MatrixRtcRoomExtension on Room {
         ),
       ).toJson(),
     );
-  }
+  });
 
   Future<MatrixRtcCredentials> joinMatrixRtcCall({
     MatrixRtcCallIntent intent = MatrixRtcCallIntent.video,
     List<String>? urls,
-  }) async {
+  }) => ordinaryRoomAction(this, () async {
     await postLoad();
     if (ownMatrixRtcMembership != null) {
       Logs().w(
@@ -265,18 +266,23 @@ extension MatrixRtcRoomExtension on Room {
 
     final hasActiveMatrixRtcCall = this.hasActiveMatrixRtcCall;
 
-    urls ??= getActiveMatrixRtcMembers()
-        .map(
-          (state) =>
-              state.fociPreferred.map((focus) => focus.livekitServiceUrl),
-        )
-        .fold<List<String>>([], (urls, foci) => [...urls, ...foci]);
+    var focusUrls =
+        urls ??
+        getActiveMatrixRtcMembers()
+            .map(
+              (state) =>
+                  state.fociPreferred.map((focus) => focus.livekitServiceUrl),
+            )
+            .fold<List<String>>(
+              [],
+              (focusUrls, foci) => [...focusUrls, ...foci],
+            );
 
-    if (urls.isEmpty) {
-      urls.addAll(await client.getLiveKitServiceUrls());
+    if (focusUrls.isEmpty) {
+      focusUrls.addAll(await client.getLiveKitServiceUrls());
     }
 
-    urls = urls
+    focusUrls = focusUrls
         .where((url) {
           final uri = Uri.tryParse(url);
           return uri != null && RtcSecurity.permitsFocus(uri);
@@ -288,9 +294,9 @@ extension MatrixRtcRoomExtension on Room {
       // when strict identity mode is enabled. Restrict to the homeserver's
       // advertised/configured RTC services.
       final configured = (await client.getLiveKitServiceUrls()).toSet();
-      urls = urls.where(configured.contains).toList();
+      focusUrls = focusUrls.where(configured.contains).toList();
     }
-    if (urls.isEmpty) {
+    if (focusUrls.isEmpty) {
       throw Exception('This server does not support livekit calls!');
     }
 
@@ -298,7 +304,7 @@ extension MatrixRtcRoomExtension on Room {
       '[Join MatrixRtc Call] (2/5) Set "${MatrixRtcCallMember.eventType}" State event...',
     );
     await setMatrixRtcMembershipState(
-      urls
+      focusUrls
           .map(
             (url) => MatrixRtcFocusPreferred(
               type: 'livekit',
@@ -325,7 +331,7 @@ extension MatrixRtcRoomExtension on Room {
       {},
     );
 
-    for (final url in urls) {
+    for (final url in focusUrls) {
       try {
         final focus = Uri.parse(url);
         final endpoint = focus.replace(
@@ -358,7 +364,7 @@ extension MatrixRtcRoomExtension on Room {
       }
     }
     throw StateError('Unable to authenticate to an RTC service.');
-  }
+  });
 
   Future<void> leaveMatrixRtcCall() async {
     await client.setRoomStateWithKey(

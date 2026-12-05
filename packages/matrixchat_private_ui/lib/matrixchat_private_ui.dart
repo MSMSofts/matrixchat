@@ -14,6 +14,7 @@ import 'package:matrixchat_private/matrixchat_private.dart';
 import 'package:matrixchat_private/native_stage.dart';
 import 'package:matrixchat_private_matrix/matrixchat_private_matrix.dart';
 import 'package:matrixchat_private_matrix/sqlcipher_store.dart';
+import 'package:matrixchat_private_matrix/room_mode.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
@@ -38,6 +39,7 @@ class _PrivateLabPageState extends State<PrivateLabPage>
   PrivateMode _mode = PrivateMode.keyAndPassword;
   PrivateKeyVault? _vault;
   PrivateSqlCipherStore? _store;
+  PrivateRoomModeStore? _roomMode;
   MatrixPrivateTransport? _transport;
   PrivateGateway? _gateway;
   PrivateDevicePin? _local, _peer;
@@ -79,6 +81,7 @@ class _PrivateLabPageState extends State<PrivateLabPage>
       final account = jsonEncode([c.clientName,userId,deviceId,c.baseUri.toString()]);
       final localStore = await PrivateSqlCipherStore.initialize(widget.database);
       final v = PrivateKeyVault(store: localStore,accountId:account,roomId:widget.room.id);
+      final roomMode = PrivateRoomModeStore(store: localStore, accountId: account, roomId: widget.room.id);
       final slot = 'private-pins-v1.' +
           base64Url.encode(utf8.encode(jsonEncode([account,widget.room.id])));
       final existing = await localStore.read(slot);
@@ -120,6 +123,7 @@ class _PrivateLabPageState extends State<PrivateLabPage>
       if (!mounted || generation != _generation) { v.dispose(); return; }
       _vault?.dispose();
       _store=localStore; _vault=v; _local=local; _peer=peer;
+      _roomMode=roomMode;
       _pinsRaw=existing; _pinsSlot=slot; _transport=transport;
       _gateway=PrivateGateway(vault:v,ledger:PrivateReplayLedger(localStore,account),
         transport:transport,localUserId:local.userId,peerUserId:peer.userId,
@@ -209,6 +213,9 @@ class _PrivateLabPageState extends State<PrivateLabPage>
       _key.clear();_password.clear();
       _showKey=false;
       await _transport!.currentEvidence();
+      _check(generation);
+      // Persist protection before pins or credentials; never downgrade on a partial activation.
+      await _roomMode!.markPrivate();
       _check(generation);
       if(_pinsRaw==null){
         List<String> fields(PrivateDevicePin pin)=>[pin.userId,pin.deviceId,pin.curve25519,pin.ed25519];
