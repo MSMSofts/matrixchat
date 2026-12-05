@@ -8,21 +8,15 @@ on:
       - 'packages/matrixchat_private/**'
       - 'packages/matrixchat_private_matrix/**'
       - 'packages/matrixchat_private_ui/**'
-      - 'lib/pages/chat/**'
-      - 'lib/pages/settings_notifications/**'
-      - 'lib/utils/background_push.dart'
-      - 'lib/utils/push_helper.dart'
-      - 'lib/utils/notification_background_handler.dart'
-      - 'lib/config/**'
+      - 'lib/**'
+      - 'test/**'
       - 'scripts/add-firebase-messaging.sh'
       - 'scripts/validate_firebase_config.py'
       - 'scripts/test_firebase_config.py'
-      - 'lib/utils/client_manager.dart'
       - 'pubspec.yaml'
       - 'pubspec.lock'
       - 'analysis_options.yaml'
-      - 'android/app/build.gradle.kts'
-      - 'android/app/src/main/AndroidManifest.xml'
+      - 'android/**'
       - '.github/workflows/matrixchat-private-psk.yaml'
       - 'docs/private-psk.md'
       - 'scripts/smoke_private_lab_android.sh'
@@ -38,21 +32,15 @@ on:
       - 'packages/matrixchat_private/**'
       - 'packages/matrixchat_private_matrix/**'
       - 'packages/matrixchat_private_ui/**'
-      - 'lib/pages/chat/**'
-      - 'lib/pages/settings_notifications/**'
-      - 'lib/utils/background_push.dart'
-      - 'lib/utils/push_helper.dart'
-      - 'lib/utils/notification_background_handler.dart'
-      - 'lib/config/**'
+      - 'lib/**'
+      - 'test/**'
       - 'scripts/add-firebase-messaging.sh'
       - 'scripts/validate_firebase_config.py'
       - 'scripts/test_firebase_config.py'
-      - 'lib/utils/client_manager.dart'
       - 'pubspec.yaml'
       - 'pubspec.lock'
       - 'analysis_options.yaml'
-      - 'android/app/build.gradle.kts'
-      - 'android/app/src/main/AndroidManifest.xml'
+      - 'android/**'
       - '.github/workflows/matrixchat-private-psk.yaml'
       - 'docs/private-psk.md'
       - 'scripts/smoke_private_lab_android.sh'
@@ -146,7 +134,7 @@ jobs:
         run: |
           "$RUNNER_TEMP/private-vectors-venv/bin/python" tools/verify_private_vectors.py packages/matrixchat_private/test/known_answer_test.dart
   private-android:
-    if: github.event_name == 'push' && (github.ref == 'refs/heads/feature/private-psk' || github.ref == 'refs/heads/feature/rc3-room-push-integration')
+    if: (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && (github.ref == 'refs/heads/feature/private-psk' || github.ref == 'refs/heads/feature/rc3-room-push-integration')
     needs: [private-core, matrix-bridge, private-ui, independent-vectors]
     runs-on: ubuntu-26.04
     timeout-minutes: 90
