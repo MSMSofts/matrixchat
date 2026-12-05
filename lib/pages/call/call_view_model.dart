@@ -607,9 +607,11 @@ class CallViewModel extends ValueNotifier<CallViewModelState> {
   @override
   void dispose() {
     _disposed = true;
-    unawaited(_finishCall().catchError((Object error, StackTrace stack) {
-      Logs().w('Call cleanup could not be confirmed.');
-    }));
+    unawaited(
+      _finishCall().catchError((Object error, StackTrace stack) {
+        Logs().w('Call cleanup could not be confirmed.');
+      }),
+    );
     super.dispose();
   }
 
