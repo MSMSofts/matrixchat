@@ -82,7 +82,9 @@ class _ShareScaffoldDialogState extends State<ShareScaffoldDialog> {
             (item) => item.value.containsKey(PrivateGateway.eventField),
           )) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Share blocked by Private room policy.')),
+          const SnackBar(
+            content: Text('Share blocked by Private room policy.'),
+          ),
         );
         return;
       }
