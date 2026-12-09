@@ -12,6 +12,7 @@ jobs:
       - uses: webiny/action-conventional-commits@v1.4.2
         with:
           allowed-commit-types: feat,fix,docs,style,refactor,test,build,perf,ci,chore,revert,merge,wip,security
+      - run: python3 scripts/test_rc3_apk_variants.py
       - name: Check licenses
         uses: fsfe/reuse-action@v6
       - run: ./scripts/generate-locale-config.sh

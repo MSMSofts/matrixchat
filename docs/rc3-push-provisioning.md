@@ -87,3 +87,8 @@ native library inventories and records measured sizes in APK-VARIANTS.json.
 Only the universal APK is smoke-tested on the x86_64 emulator; installation
 and upgrade of the ARM64 APK on physical ARM64 hardware remain required.
 No APK is publicly released by this workflow.
+
+The credential-free mixed lab workflow also builds both APK variants and checks
+certificate equality, package identity, version code and native ABI coverage.
+Its debug signing and package differ from the protected preview; it is not an
+upgrade path for real user data. The lab artifact does not include Firebase.

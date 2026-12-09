@@ -13,6 +13,8 @@ on:
       - 'scripts/add-firebase-messaging.sh'
       - 'scripts/validate_firebase_config.py'
       - 'scripts/test_firebase_config.py'
+      - 'scripts/verify_rc3_apk_variants.py'
+      - 'scripts/test_rc3_apk_variants.py'
       - 'pubspec.yaml'
       - 'pubspec.lock'
       - 'analysis_options.yaml'
@@ -37,6 +39,8 @@ on:
       - 'scripts/add-firebase-messaging.sh'
       - 'scripts/validate_firebase_config.py'
       - 'scripts/test_firebase_config.py'
+      - 'scripts/verify_rc3_apk_variants.py'
+      - 'scripts/test_rc3_apk_variants.py'
       - 'pubspec.yaml'
       - 'pubspec.lock'
       - 'analysis_options.yaml'
@@ -137,7 +141,7 @@ jobs:
     if: (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && (github.ref == 'refs/heads/feature/private-psk' || github.ref == 'refs/heads/feature/rc3-room-push-integration')
     needs: [private-core, matrix-bridge, private-ui, independent-vectors]
     runs-on: ubuntu-26.04
-    timeout-minutes: 90
+    timeout-minutes: 120
     env:
       MATRIXCHAT_CANDIDATE_BUILD: 'true'
       MATRIXCHAT_PRIVATE_LAB_BUILD: 'true'
@@ -164,12 +168,16 @@ jobs:
           if [[ "$MATRIXCHAT_PRIVATE_MIXED_BUILD" == true ]]; then
             args+=(--dart-define=MATRIXCHAT_PRIVATE_MIXED=true --dart-define=MATRIXCHAT_PUSH_APP_ID=com.msmsofts.matrixchat.mixed.lab --build-number="$((3581 + GITHUB_RUN_NUMBER))")
           fi
+          mkdir -p dist-private
           flutter build apk --release --target-platform android-arm,android-arm64,android-x64 "${args[@]}"
+          cp build/app/outputs/flutter-apk/app-release.apk dist-private/matrixchat-private-lab.apk
+          if [[ "$MATRIXCHAT_PRIVATE_MIXED_BUILD" == true ]]; then
+            MATRIXCHAT_ARM64_ONLY=true flutter build apk --release --target-platform android-arm64 "${args[@]}"
+            cp build/app/outputs/flutter-apk/app-release.apk dist-private/matrixchat-private-lab-arm64.apk
+          fi
           git diff --exit-code pubspec.lock
       - name: Verify isolated APK identity and signature
         run: |
-          mkdir -p dist-private
-          cp build/app/outputs/flutter-apk/app-release.apk dist-private/matrixchat-private-lab.apk
           apksigner=$(find "${ANDROID_HOME}/build-tools" -type f -name apksigner | sort -V | tail -1)
           aapt=$(find "${ANDROID_HOME}/build-tools" -type f -name aapt | sort -V | tail -1)
           test -n "$apksigner"
@@ -179,11 +187,24 @@ jobs:
           package=com.msmsofts.matrixchat.private.lab
           if [[ "$MATRIXCHAT_PRIVATE_MIXED_BUILD" == true ]]; then package=com.msmsofts.matrixchat.mixed.lab; fi
           "$aapt" dump badging dist-private/matrixchat-private-lab.apk | grep -F "package: name='$package'"
+          if [[ "$MATRIXCHAT_PRIVATE_MIXED_BUILD" == true ]]; then
+            universal=dist-private/matrixchat-private-lab.apk
+            arm64=dist-private/matrixchat-private-lab-arm64.apk
+            "$apksigner" verify --verbose --print-certs "$arm64"
+            for file in "$universal" "$arm64"; do
+              "$apksigner" verify --print-certs "$file" | sed -nE 's/^(Signer #[0-9]+|V[0-9]+ Signer):? certificate SHA-256 digest: //p' | sort -u > "$file.cert"
+              test -s "$file.cert"
+              "$aapt" dump badging "$file" | grep -F "package: name='$package' versionCode='$((3581 + GITHUB_RUN_NUMBER))'"
+            done
+            cmp "$universal.cert" "$arm64.cert"
+            rm "$universal.cert" "$arm64.cert"
+            python3 scripts/verify_rc3_apk_variants.py "$universal" "$arm64" > dist-private/APK-VARIANTS.json
+          fi
           printf '%s\n' 'EXPERIMENTAL ONLY — NOT AUDITED. Disposable accounts and data only.' > dist-private/WARNING.txt
-          printf '%s\n' 'Single universal APK for ARMv7, ARM64 and x86_64. Debug signing is ephemeral; a later build may require uninstalling this lab app first. Never use production accounts or sensitive data.' > dist-private/README.txt
+          printf '%s\n' 'Universal APK for ARMv7, ARM64 and x86_64; mixed lab also provides a standalone ARM64 APK. Install only one. Ephemeral debug signature: upgrades across CI runs are not guaranteed. Never delete an existing app containing data or use production accounts.' > dist-private/README.txt
           git rev-parse HEAD > dist-private/SOURCE.txt
           cp LICENSE dist-private/LICENSE
-          (cd dist-private && sha256sum *.apk README.txt WARNING.txt SOURCE.txt LICENSE > SHA256SUMS)
+          (cd dist-private && files=(*.apk README.txt WARNING.txt SOURCE.txt LICENSE); if [[ -f APK-VARIANTS.json ]]; then files+=(APK-VARIANTS.json); fi; sha256sum "${files[@]}" > SHA256SUMS)
       - name: Enable KVM group permissions
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
