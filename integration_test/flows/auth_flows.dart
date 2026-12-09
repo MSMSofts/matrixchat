@@ -17,7 +17,24 @@ extension AuthFlows on FluffyChatTester {
   Future<void> initCryptoIdentity({String username = user1Name}) async {
     final passphrase = userPassphrases[username];
     if (passphrase != null) {
-      await waitFor('Restore Crypto Identity');
+      try {
+        await waitFor('Restore Crypto Identity');
+      } catch (_) {
+        // Report only fixed screen markers; never log field values or keys.
+        for (final marker in [
+          'Sign in',
+          'Set Up Crypto Identity',
+          'Reset Crypto Identity',
+          'You are ready to start!',
+          'Unlock',
+          'Open file',
+          'Loading, please wait...',
+        ]) {
+          debugPrint('Restore screen marker $marker: '
+              '${find.text(marker).evaluate().isNotEmpty}');
+        }
+        rethrow;
+      }
       await enterText(TextField, passphrase);
       await tapOn('Unlock');
     } else {

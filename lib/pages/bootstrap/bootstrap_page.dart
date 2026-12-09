@@ -27,10 +27,16 @@ class BootstrapPage extends StatelessWidget {
           BootstrapViewModel(client: Matrix.of(context).client, reset: reset),
       builder: (context, viewModel, _) {
         final cryptoIdentityState = viewModel.value.cryptoIdentityState;
-        if (cryptoIdentityState?.connected == true && !reset) {
-          WidgetsBinding.instance.addPostFrameCallback(
-            (_) => viewModel.goToRoomsPageAfterSuccess(context),
-          );
+        if (cryptoIdentityState?.connected == true &&
+            !viewModel.value.reset &&
+            viewModel.value.recoveryKey == null) {
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (context.mounted &&
+                !viewModel.value.reset &&
+                viewModel.value.recoveryKey == null) {
+              viewModel.goToRoomsPageAfterSuccess(context);
+            }
+          });
         }
 
         final title = cryptoIdentityState == null

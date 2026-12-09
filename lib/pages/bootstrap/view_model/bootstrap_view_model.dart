@@ -126,18 +126,15 @@ class BootstrapViewModel extends ValueNotifier<BootstrapViewModelState> {
       value.cryptoIdentityState = await client.getCryptoIdentityState();
       var tries = 0;
       const max = 10;
-      while (value.cryptoIdentityState?.connected != true) {
+      while (value.cryptoIdentityState?.connected != true && tries < max) {
         Logs().d('Waiting for secrets... [$tries/$max]');
-        if (tries >= max) return;
         await Future.delayed(const Duration(seconds: 1));
         value.cryptoIdentityState = await client.getCryptoIdentityState();
         tries++;
       }
 
-      if (value.cryptoIdentityState?.connected != true) {
-        value.waitingForSecrets = false;
-        value.noSecretsreceived = true;
-      }
+      value.waitingForSecrets = false;
+      value.noSecretsreceived = value.cryptoIdentityState?.connected != true;
     }
     notifyListeners();
   }
