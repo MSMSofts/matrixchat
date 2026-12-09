@@ -77,3 +77,13 @@ The repository owner can use GitHub Settings > Secrets and variables > Actions
 and Settings > Environments > matrixchat-signing-preview. The workflow can then
 be launched for the RC3 branch, subject to normal GitHub approval requirements.
 A green build is not evidence that real Firebase notifications were delivered.
+
+## Standalone APK options
+
+The protected build emits a universal APK and a smaller standalone ARM64 APK
+for compatible devices. Both must have the same package ID, version code and
+pinned signing certificate. Use one APK, not both. The build compares ARM64
+native library inventories and records measured sizes in APK-VARIANTS.json.
+Only the universal APK is smoke-tested on the x86_64 emulator; installation
+and upgrade of the ARM64 APK on physical ARM64 hardware remain required.
+No APK is publicly released by this workflow.

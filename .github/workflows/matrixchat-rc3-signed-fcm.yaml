@@ -11,6 +11,7 @@ on:
       - 'android/**'
       - 'scripts/add-firebase-messaging.sh'
       - 'scripts/validate_firebase_config.py'
+      - 'scripts/verify_rc3_apk_variants.py'
       - 'pubspec.yaml'
       - 'pubspec.lock'
   workflow_dispatch:
@@ -24,7 +25,7 @@ jobs:
     if: github.repository == 'MSMSofts/matrixchat' && github.ref == 'refs/heads/feature/rc3-room-push-integration' && vars.MATRIXCHAT_ENABLE_RC3_SIGNED_FCM == 'true'
     environment: matrixchat-signing-preview
     runs-on: ubuntu-26.04
-    timeout-minutes: 90
+    timeout-minutes: 120
     env:
       MATRIXCHAT_SIGNED_PREVIEW: 'true'
       MATRIXCHAT_PRIVATE_LAB_BUILD: 'true'
@@ -60,7 +61,7 @@ jobs:
           mkdir -p dist
           cp pubspec.lock dist/FCM-pubspec.lock
           sha256sum pubspec.lock > "$RUNNER_TEMP/rc3-lock.sha256"
-      - name: Build owner-signed universal preview and verify certificate
+      - name: Build owner-signed universal and ARM64 previews
         env:
           KEYSTORE_B64: ${{ secrets.MATRIXCHAT_PREVIEW_KEYSTORE_B64 }}
           MATRIXCHAT_PREVIEW_STORE_PASSWORD: ${{ secrets.MATRIXCHAT_PREVIEW_STORE_PASSWORD }}
@@ -83,26 +84,39 @@ jobs:
           printf '%s' "$KEYSTORE_B64" | base64 --decode > "$key"
           unset KEYSTORE_B64
           export MATRIXCHAT_PREVIEW_KEYSTORE="$key"
-          flutter build apk --release --target-platform android-arm,android-arm64,android-x64 \
-            --dart-define=MATRIXCHAT_PRIVATE_LAB=true \
-            --dart-define=MATRIXCHAT_PRIVATE_MIXED=true \
-            --dart-define=MATRIXCHAT_PUSH_APP_ID=com.msmsofts.matrixchat.mixed.preview \
-            --dart-define="MATRIXCHAT_PUSH_GATEWAY=$PUSH_GATEWAY" \
-            --build-number="$((3581 + GITHUB_RUN_NUMBER))"
-          sha256sum -c "$RUNNER_TEMP/rc3-lock.sha256"
+          build_number="$((3581 + GITHUB_RUN_NUMBER))"
+          args=(
+            --release
+            --dart-define=MATRIXCHAT_PRIVATE_LAB=true
+            --dart-define=MATRIXCHAT_PRIVATE_MIXED=true
+            --dart-define=MATRIXCHAT_PUSH_APP_ID=com.msmsofts.matrixchat.mixed.preview
+            --dart-define="MATRIXCHAT_PUSH_GATEWAY=$PUSH_GATEWAY"
+            --build-number="$build_number"
+          )
           apk=dist/matrixchat-rc3-signed-fcm.apk
+          arm64=dist/matrixchat-rc3-signed-fcm-arm64.apk
+          flutter build apk --target-platform android-arm,android-arm64,android-x64 "${args[@]}"
           cp build/app/outputs/flutter-apk/app-release.apk "$apk"
+          # Build a standalone APK, not a Play Store split-install package.
+          flutter build apk --target-platform android-arm64 "${args[@]}"
+          cp build/app/outputs/flutter-apk/app-release.apk "$arm64"
+          sha256sum -c "$RUNNER_TEMP/rc3-lock.sha256"
           apksigner=$(find "${ANDROID_HOME}/build-tools" -type f -name apksigner | sort -V | tail -1)
           aapt=$(find "${ANDROID_HOME}/build-tools" -type f -name aapt | sort -V | tail -1)
-          "$apksigner" verify --verbose --print-certs "$apk" > "$RUNNER_TEMP/rc3-cert.txt"
-          actual=$(sed -nE 's/^(Signer #[0-9]+|V[0-9]+ Signer):? certificate SHA-256 digest: //p' "$RUNNER_TEMP/rc3-cert.txt" | tr -d ':' | tr '[:upper:]' '[:lower:]' | sort -u)
-          test "$actual" = "$expected"
-          "$aapt" dump badging "$apk" | grep -F "package: name='com.msmsofts.matrixchat.mixed.preview'"
+          test -x "$apksigner"
+          test -x "$aapt"
+          for file in "$apk" "$arm64"; do
+            "$apksigner" verify --verbose --print-certs "$file" > "$RUNNER_TEMP/rc3-cert.txt"
+            actual=$(sed -nE 's/^(Signer #[0-9]+|V[0-9]+ Signer):? certificate SHA-256 digest: //p' "$RUNNER_TEMP/rc3-cert.txt" | tr -d ':' | tr '[:upper:]' '[:lower:]' | sort -u)
+            test "$actual" = "$expected"
+            "$aapt" dump badging "$file" | grep -F "package: name='com.msmsofts.matrixchat.mixed.preview' versionCode='$build_number'"
+          done
+          python3 scripts/verify_rc3_apk_variants.py "$apk" "$arm64" > dist/APK-VARIANTS.json
           printf '%s\n' "$actual" > dist/SIGNER_SHA256
           git rev-parse HEAD > dist/SOURCE.txt
           cp LICENSE dist/LICENSE
           printf '%s\n' 'Experimental preview. FCM configured at build time; actual notification delivery and physical-device migration not verified.' > dist/WARNING.txt
-          (cd dist && sha256sum *.apk FCM-pubspec.lock SIGNER_SHA256 SOURCE.txt LICENSE WARNING.txt > SHA256SUMS)
+          (cd dist && sha256sum *.apk FCM-pubspec.lock SIGNER_SHA256 SOURCE.txt LICENSE WARNING.txt APK-VARIANTS.json > SHA256SUMS)
       - name: Enable KVM group permissions
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
