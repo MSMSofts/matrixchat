@@ -44,7 +44,13 @@ jobs:
         run: |
           dart pub global activate dependency_validator
           dart pub global run dependency_validator
-      - run: dart run dart_code_linter:metrics analyze lib --reporter=github
+      - name: Check Dart code metrics
+        run: |
+          dart run dart_code_linter:metrics analyze lib --reporter=github || {
+            status=$?
+            dart run dart_code_linter:metrics analyze lib || true
+            exit "$status"
+          }
       - run: dart run dart_code_linter:metrics check-unused-code lib
       - run: dart run dart_code_linter:metrics check-unused-files lib
       - run: dart run dart_code_linter:metrics check-unused-l10n lib

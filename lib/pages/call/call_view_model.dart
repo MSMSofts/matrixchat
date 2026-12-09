@@ -561,7 +561,7 @@ class CallViewModel extends ValueNotifier<CallViewModelState> {
     _resendCallMemberState?.cancel();
     await _onCallEncryptionKeysSub?.cancel();
     await _onCallMembersChanged?.cancel();
-    await _callKeyLock.synchronized(() async {});
+    await _callKeyLock.synchronized<void>(() {});
     timeline?.cancelSubscriptions();
     final lastKey = _lastKey;
     if (lastKey != null) lastKey.fillRange(0, lastKey.length, 0);
