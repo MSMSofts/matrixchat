@@ -98,7 +98,7 @@ jobs:
           flutter build apk --target-platform android-arm,android-arm64,android-x64 "${args[@]}"
           cp build/app/outputs/flutter-apk/app-release.apk "$apk"
           # Build a standalone APK, not a Play Store split-install package.
-          flutter build apk --target-platform android-arm64 "${args[@]}"
+          MATRIXCHAT_ARM64_ONLY=true flutter build apk --target-platform android-arm64 "${args[@]}"
           cp build/app/outputs/flutter-apk/app-release.apk "$arm64"
           sha256sum -c "$RUNNER_TEMP/rc3-lock.sha256"
           apksigner=$(find "${ANDROID_HOME}/build-tools" -type f -name apksigner | sort -V | tail -1)

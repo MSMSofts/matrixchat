@@ -139,6 +139,7 @@ class MatrixState extends State<Matrix> {
   bool get hasComplexBundles => accountBundles.values.any((v) => v.length > 1);
 
   Client? _loginClientCandidate;
+  Future<Client>? _loginClientCreation;
 
   AudioPlayer? audioPlayer;
   final ValueNotifier<String?> voiceMessageEventId = ValueNotifier(null);
@@ -147,28 +148,39 @@ class MatrixState extends State<Matrix> {
     if (widget.clients.isNotEmpty && !client.isLogged()) {
       return client;
     }
-    final candidate = _loginClientCandidate ??=
-        await ClientManager.createClient(
-            '${AppSettings.applicationName.value}-${DateTime.now().millisecondsSinceEpoch}',
-            store,
-          )
-          ..onLoginStateChanged.stream
-              .where((l) => l == LoginState.loggedIn)
-              .first
-              .then((_) {
-                if (!widget.clients.contains(_loginClientCandidate)) {
-                  widget.clients.add(_loginClientCandidate!);
-                }
-                ClientManager.addClientNameToStore(
-                  _loginClientCandidate!.clientName,
-                  store,
-                );
-                _registerSubs(_loginClientCandidate!.clientName);
-                setActiveClient(_loginClientCandidate);
-                _loginClientCandidate = null;
-                FluffyChatApp.router.go('/backup');
-              });
+    final existing = _loginClientCandidate;
+    if (existing != null) return existing;
+    final pending = _loginClientCreation ??= _createLoginClient();
+    try {
+      return await pending;
+    } finally {
+      if (identical(_loginClientCreation, pending)) {
+        _loginClientCreation = null;
+      }
+    }
+  }
+
+  Future<Client> _createLoginClient() async {
+    final candidate = await ClientManager.createClient(
+      '${AppSettings.applicationName.value}-${DateTime.now().millisecondsSinceEpoch}',
+      store,
+    );
+    _loginClientCandidate = candidate;
     if (widget.clients.isEmpty) widget.clients.add(candidate);
+    candidate.onLoginStateChanged.stream
+        .where((state) => state == LoginState.loggedIn)
+        .first
+        .then((_) {
+          if (!mounted || !identical(_loginClientCandidate, candidate)) return;
+          if (!widget.clients.contains(candidate)) {
+            widget.clients.add(candidate);
+          }
+          ClientManager.addClientNameToStore(candidate.clientName, store);
+          _registerSubs(candidate.clientName);
+          setActiveClient(candidate);
+          _loginClientCandidate = null;
+          FluffyChatApp.router.go('/backup');
+        });
     return candidate;
   }
 
@@ -318,6 +330,8 @@ class MatrixState extends State<Matrix> {
     onNotification.remove(name);
     onReceipts[name]?.cancel();
     onReceipts.remove(name);
+    onUiaRequest[name]?.cancel();
+    onUiaRequest.remove(name);
   }
 
   Future<void> initMatrix() async {
@@ -359,7 +373,7 @@ class MatrixState extends State<Matrix> {
           windows: ClientManager.windowsNotificationSettings,
           macOS: const DarwinInitializationSettings(),
           iOS: const DarwinInitializationSettings(),
-          android: const AndroidInitializationSettings('notifications_icon'),
+          android: const AndroidInitializationSettings('matrixchat_notification'),
         ),
         onDidReceiveNotificationResponse: (response) => notificationTap(
           response,

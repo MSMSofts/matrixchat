@@ -22,9 +22,10 @@ class BootstrapPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final client = Matrix.of(context).client;
     return ViewModelBuilder(
-      create: () =>
-          BootstrapViewModel(client: Matrix.of(context).client, reset: reset),
+      key: ValueKey((client.clientName, client.deviceID, reset)),
+      create: () => BootstrapViewModel(client: client, reset: reset),
       builder: (context, viewModel, _) {
         final cryptoIdentityState = viewModel.value.cryptoIdentityState;
         if (cryptoIdentityState?.connected == true &&

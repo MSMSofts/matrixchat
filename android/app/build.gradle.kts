@@ -39,6 +39,8 @@ val matrixchatCandidate = System.getenv("MATRIXCHAT_CANDIDATE_BUILD") == "true"
 val matrixchatSignedPreview = System.getenv("MATRIXCHAT_SIGNED_PREVIEW") == "true"
 val matrixchatPrivateLab = System.getenv("MATRIXCHAT_PRIVATE_LAB_BUILD") == "true"
 val matrixchatPrivateMixed = System.getenv("MATRIXCHAT_PRIVATE_MIXED_BUILD") == "true"
+val matrixchatArm64Only = System.getenv("MATRIXCHAT_ARM64_ONLY") == "true"
+require(!matrixchatArm64Only || matrixchatCandidate || matrixchatSignedPreview) { "ARM64 preview flag requires isolated signing" }
 require(!matrixchatPrivateMixed || matrixchatPrivateLab) { "Mixed mode requires the Private Lab flag" }
 require(!matrixchatPrivateLab || matrixchatCandidate || (matrixchatPrivateMixed && matrixchatSignedPreview)) { "Private Lab requires isolated signing" }
 val privateLabDefine = (project.findProperty("dart-defines") as? String).orEmpty().split(",").filter { it.isNotEmpty() }.any {
@@ -116,7 +118,12 @@ android {
         versionCode = flutter.versionCode
         versionName = flutter.versionName
         ndk { // Workaround for https://github.com/flutter/flutter/issues/162153#issuecomment-2612443642
-            abiFilters += listOf("armeabi-v7a", "arm64-v8a", "x86_64", "x86")
+            if (matrixchatArm64Only) {
+                abiFilters.clear()
+                abiFilters += listOf("arm64-v8a")
+            } else {
+                abiFilters += listOf("armeabi-v7a", "arm64-v8a", "x86_64", "x86")
+            }
         }
     }
 
