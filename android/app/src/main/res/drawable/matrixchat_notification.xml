@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-FileCopyrightText: 2026 MatrixChat contributors
+     SPDX-License-Identifier: AGPL-3.0-or-later -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp" android:height="24dp"
+    android:viewportWidth="100" android:viewportHeight="100">
+    <path android:fillColor="#FFFFFFFF" android:pathData="M22,24 L78,24 L85,31 L85,65 L78,72 L48,72 L31,84 L32,72 L22,72 L15,65 L15,31 Z M24,31 L76,31 L78,33 L78,63 L76,65 L46,65 L39,70 L40,65 L24,65 L22,63 L22,33 Z" android:fillType="evenOdd"/>
+    <path android:fillColor="#FFFFFFFF" android:pathData="M29,57 L29,39 L35,39 L50,50 L65,39 L71,39 L71,57 L64,57 L64,47 L50,58 L36,47 L36,57 Z"/>
+</vector>

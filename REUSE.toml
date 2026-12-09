@@ -80,7 +80,7 @@ SPDX-FileCopyrightText = "2026 MatrixChat contributors"
 SPDX-License-Identifier = "AGPL-3.0-or-later"
 
 [[annotations]]
-path = ["assets/branding/**", "web/icons/matrixchat*", "windows/runner/resources/matrixchat.ico", "macos/Runner/Assets.xcassets/AppIcon.appiconset/matrixchat-*.png", "ios/Runner/Assets.xcassets/AppIcon.appiconset/matrixchat-*.png"]
+path = ["assets/branding/**", "web/icons/matrixchat*", "windows/runner/resources/matrixchat.ico", "macos/Runner/Assets.xcassets/AppIcon.appiconset/matrixchat-*.png", "ios/Runner/Assets.xcassets/AppIcon.appiconset/matrixchat-*.png", "ios/Runner/Assets.xcassets/MatrixChatLaunch.imageset/**"]
 precedence = "aggregate"
 SPDX-FileCopyrightText = "2026 MatrixChat contributors"
 SPDX-License-Identifier = "AGPL-3.0-or-later"
