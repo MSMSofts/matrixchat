@@ -71,6 +71,7 @@ class SettingsNotificationsController extends State<SettingsNotifications> {
   }
 
   Future<void> onPusherTap(Pusher pusher) async {
+    final client = Matrix.of(context).client;
     final delete = await showModalActionPopup<bool>(
       context: context,
       title: pusher.deviceDisplayName,
@@ -85,16 +86,16 @@ class SettingsNotificationsController extends State<SettingsNotifications> {
       ],
     );
     if (delete != true) return;
-    if (!mounted) return;
+    if (!mounted || Matrix.of(context).client != client) return;
 
     final success = await showFutureLoadingDialog(
       context: context,
-      future: () => Matrix.of(context).client.deletePusher(
+      future: () => client.deletePusher(
         PusherId(appId: pusher.appId, pushkey: pusher.pushkey),
       ),
     );
 
-    if (success.error != null) return;
+    if (!mounted || success.error != null) return;
 
     setState(() {
       pusherFuture = null;

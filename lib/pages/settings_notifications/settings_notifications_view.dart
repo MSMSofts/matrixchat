@@ -168,7 +168,8 @@ class SettingsNotificationsView extends StatelessWidget {
                       ),
                     ),
                   ],
-                  if (pushService?.firebaseEnabled != true)
+                  if (PlatformInfos.isMobile &&
+                      pushService?.firebaseEnabled != true)
                     ListTile(
                       title: Text(L10n.of(context).buildDoesNotSupportFirebase),
                       leading: Icon(
@@ -239,14 +240,14 @@ class SettingsNotificationsView extends StatelessWidget {
                     ).client.getPushers(),
                     builder: (context, snapshot) {
                       if (snapshot.hasError) {
-                        Center(
+                        return Center(
                           child: Text(
                             snapshot.error!.toLocalizedString(context),
                           ),
                         );
                       }
                       if (snapshot.connectionState != ConnectionState.done) {
-                        const Center(
+                        return const Center(
                           child: CircularProgressIndicator.adaptive(
                             strokeWidth: 2,
                           ),
