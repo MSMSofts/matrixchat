@@ -12,6 +12,7 @@ on:
       - 'scripts/add-firebase-messaging.sh'
       - 'scripts/validate_firebase_config.py'
       - 'scripts/verify_rc3_apk_variants.py'
+      - 'scripts/retry_ci_build.sh'
       - 'pubspec.yaml'
       - 'pubspec.lock'
   workflow_dispatch:
@@ -95,10 +96,10 @@ jobs:
           )
           apk=dist/matrixchat-rc3-signed-fcm.apk
           arm64=dist/matrixchat-rc3-signed-fcm-arm64.apk
-          flutter build apk --target-platform android-arm,android-arm64,android-x64 "${args[@]}"
+          bash scripts/retry_ci_build.sh gradle flutter build apk --target-platform android-arm,android-arm64,android-x64 "${args[@]}"
           cp build/app/outputs/flutter-apk/app-release.apk "$apk"
           # Build a standalone APK, not a Play Store split-install package.
-          MATRIXCHAT_ARM64_ONLY=true flutter build apk --target-platform android-arm64 "${args[@]}"
+          MATRIXCHAT_ARM64_ONLY=true bash scripts/retry_ci_build.sh gradle flutter build apk --target-platform android-arm64 "${args[@]}"
           cp build/app/outputs/flutter-apk/app-release.apk "$arm64"
           sha256sum -c "$RUNNER_TEMP/rc3-lock.sha256"
           apksigner=$(find "${ANDROID_HOME}/build-tools" -type f -name apksigner | sort -V | tail -1)

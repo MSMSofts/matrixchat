@@ -14,6 +14,7 @@ on:
       - 'scripts/validate_firebase_config.py'
       - 'scripts/test_firebase_config.py'
       - 'scripts/verify_rc3_apk_variants.py'
+      - 'scripts/retry_ci_build.sh'
       - 'scripts/test_rc3_apk_variants.py'
       - 'pubspec.yaml'
       - 'pubspec.lock'
@@ -40,6 +41,7 @@ on:
       - 'scripts/validate_firebase_config.py'
       - 'scripts/test_firebase_config.py'
       - 'scripts/verify_rc3_apk_variants.py'
+      - 'scripts/retry_ci_build.sh'
       - 'scripts/test_rc3_apk_variants.py'
       - 'pubspec.yaml'
       - 'pubspec.lock'
@@ -169,10 +171,10 @@ jobs:
             args+=(--dart-define=MATRIXCHAT_PRIVATE_MIXED=true --dart-define=MATRIXCHAT_PUSH_APP_ID=com.msmsofts.matrixchat.mixed.lab --build-number="$((3581 + GITHUB_RUN_NUMBER))")
           fi
           mkdir -p dist-private
-          flutter build apk --release --target-platform android-arm,android-arm64,android-x64 "${args[@]}"
+          bash scripts/retry_ci_build.sh gradle flutter build apk --release --target-platform android-arm,android-arm64,android-x64 "${args[@]}"
           cp build/app/outputs/flutter-apk/app-release.apk dist-private/matrixchat-private-lab.apk
           if [[ "$MATRIXCHAT_PRIVATE_MIXED_BUILD" == true ]]; then
-            MATRIXCHAT_ARM64_ONLY=true flutter build apk --release --target-platform android-arm64 "${args[@]}"
+            MATRIXCHAT_ARM64_ONLY=true bash scripts/retry_ci_build.sh gradle flutter build apk --release --target-platform android-arm64 "${args[@]}"
             cp build/app/outputs/flutter-apk/app-release.apk dist-private/matrixchat-private-lab-arm64.apk
           fi
           git diff --exit-code pubspec.lock

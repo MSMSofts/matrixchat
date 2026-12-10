@@ -165,7 +165,8 @@ jobs:
       - name: Use specific XCode version
         run: sudo xcode-select --switch /Applications/Xcode_26.3.app
       - run: flutter pub get --enforce-lockfile
-      - run: flutter build ios --no-codesign
+      - name: Build iOS without signing
+        run: bash scripts/retry_ci_build.sh xcode flutter build ios --no-codesign
 
   build_debug_macos:
     needs: [ code_tests ]
