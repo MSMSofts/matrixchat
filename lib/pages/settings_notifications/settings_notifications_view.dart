@@ -29,7 +29,8 @@ class SettingsNotificationsView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final pushRules = Matrix.of(context).client.globalPushRules;
+    final client = Matrix.of(context).client;
+    final pushRules = client.globalPushRules;
     final pushCategories = [
       if (pushRules?.override?.isNotEmpty ?? false)
         (rules: pushRules?.override ?? [], kind: PushRuleKind.override),
@@ -49,7 +50,8 @@ class SettingsNotificationsView extends StatelessWidget {
       ),
       body: MaxWidthBody(
         child: StreamBuilder(
-          stream: Matrix.of(context).client.onSync.stream.where(
+          key: ValueKey(client),
+          stream: client.onSync.stream.where(
             (syncUpdate) =>
                 syncUpdate.accountData?.any(
                   (accountData) => accountData.type == 'm.push_rules',
@@ -235,9 +237,8 @@ class SettingsNotificationsView extends StatelessWidget {
                     ),
                   ),
                   FutureBuilder<List<Pusher>?>(
-                    future: controller.pusherFuture ??= Matrix.of(
-                      context,
-                    ).client.getPushers(),
+                    key: ValueKey(client),
+                    future: controller.pushersFor(client),
                     builder: (context, snapshot) {
                       if (snapshot.hasError) {
                         return Center(
@@ -270,7 +271,8 @@ class SettingsNotificationsView extends StatelessWidget {
                           itemBuilder: (_, i) => ListTile(
                             title: Text(pushers[i].appId),
                             subtitle: Text(pushers[i].data.url.toString()),
-                            onTap: () => controller.onPusherTap(pushers[i]),
+                            onTap: () =>
+                                controller.onPusherTap(client, pushers[i]),
                           ),
                         ),
                       );

@@ -64,14 +64,14 @@ class SettingsNotificationsController extends State<SettingsNotifications> {
       if (mounted) {
         setState(() {
           isLoading = false;
-          pusherFuture = null;
+          _pusherFuture = null;
         });
       }
     }
   }
 
-  Future<void> onPusherTap(Pusher pusher) async {
-    final client = Matrix.of(context).client;
+  Future<void> onPusherTap(Client client, Pusher pusher) async {
+    if (!mounted || Matrix.of(context).client != client) return;
     final delete = await showModalActionPopup<bool>(
       context: context,
       title: pusher.deviceDisplayName,
@@ -98,11 +98,20 @@ class SettingsNotificationsController extends State<SettingsNotifications> {
     if (!mounted || success.error != null) return;
 
     setState(() {
-      pusherFuture = null;
+      _pusherFuture = null;
     });
   }
 
-  Future<List<Pusher>?>? pusherFuture;
+  Client? _pusherClient;
+  Future<List<Pusher>?>? _pusherFuture;
+
+  Future<List<Pusher>?> pushersFor(Client client) {
+    if (!identical(_pusherClient, client)) {
+      _pusherClient = client;
+      _pusherFuture = null;
+    }
+    return _pusherFuture ??= client.getPushers();
+  }
 
   Future<void> togglePushRule(PushRuleKind kind, PushRule pushRule) async {
     setState(() {
