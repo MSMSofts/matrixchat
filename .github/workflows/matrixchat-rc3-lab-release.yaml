@@ -1,0 +1,79 @@
+# SPDX-FileCopyrightText: 2026 MatrixChat contributors
+# SPDX-License-Identifier: AGPL-3.0-or-later
+name: MatrixChat RC3 Android Lab Release Assembly
+on:
+  push:
+    branches: [release-2.11.6-rc.3]
+    paths:
+      - '.github/workflows/matrixchat-rc3-lab-release.yaml'
+      - 'scripts/assemble_rc3_lab_release.py'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: matrixchat-rc3-lab-release
+  cancel-in-progress: false
+jobs:
+  assemble:
+    if: github.repository == 'MSMSofts/matrixchat' && github.ref == 'refs/heads/release-2.11.6-rc.3'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      pr_passed: ${{ steps.evidence.outputs.pr_passed }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Fetch exact artifact and evidence
+        id: evidence
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir evidence
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/48507340439" > evidence/build.json
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/48507351091" > evidence/pr.json
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/16387255712" > evidence/artifact.json
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/16387255712/zip" > evidence/artifact.zip
+          gh api -H "Accept: application/vnd.github.raw+json" "repos/$GITHUB_REPOSITORY/contents/LICENSE?ref=a8134afc1bd9b504c3510f681aa309496f462d57" > evidence/LICENSE
+          if jq -e '.status == "completed" and .conclusion == "success"' evidence/pr.json >/dev/null; then
+            echo "pr_passed=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "pr_passed=false" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Validate and assemble Android lab release payload
+        run: python3 scripts/assemble_rc3_lab_release.py release-dist --archive evidence/artifact.zip --evidence evidence
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: matrixchat-rc3-verified-lab-release-payload
+          path: release-dist/
+          if-no-files-found: error
+          retention-days: 14
+  draft:
+    needs: assemble
+    if: github.repository == 'MSMSofts/matrixchat' && github.ref == 'refs/heads/release-2.11.6-rc.3' && needs.assemble.outputs.pr_passed == 'true' && vars.MATRIXCHAT_ENABLE_DRAFT_RELEASE == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment: matrixchat-release-registration
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131
+        with:
+          name: matrixchat-rc3-verified-lab-release-payload
+          path: release-dist/
+      - name: Register unpublished prerelease with authorized environment credential
+        env:
+          GH_TOKEN: ${{ secrets.MATRIXCHAT_RELEASE_TOKEN }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          : "${GH_TOKEN:?Configure authorized release credential in protected environment}"
+          python3 scripts/assemble_rc3_lab_release.py release-dist --create-draft
