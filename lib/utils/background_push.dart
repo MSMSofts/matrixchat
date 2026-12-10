@@ -58,12 +58,14 @@ class BackgroundPush {
   final pendingTests = <String, Completer<void>>{};
   bool firebaseEnabled = false;
   late final Future<void> _initialization;
-  final _registeredFirebase = <String, String>{};
+  final _registeredFirebase = <String, ({String gateway, String token})>{};
 
   bool firebaseRegistered(Client client) =>
-      _registeredFirebase[client.clientName] ==
+      client.isLogged() &&
+      (_fcmToken?.isNotEmpty ?? false) &&
+      _registeredFirebase[client.clientName]?.gateway ==
           AppSettings.pushNotificationsGatewayUrl.value &&
-      (_fcmToken?.isNotEmpty ?? false);
+      _registeredFirebase[client.clientName]?.token == _fcmToken;
 
   //<GOOGLE_SERVICES>final firebase = FcmSharedIsolate();
 
@@ -391,13 +393,18 @@ class BackgroundPush {
       }
     }
     final gateway = AppSettings.pushNotificationsGatewayUrl.value;
+    final token = _fcmToken;
+    if (token == null || token.isEmpty) return;
     final registered = await _registerPusher(
       client: client,
       gatewayUrl: gateway,
-      token: _fcmToken,
+      token: token,
     );
-    if (registered) {
-      _registeredFirebase[client.clientName] = gateway;
+    if (registered && client.isLogged() && token == _fcmToken) {
+      _registeredFirebase[client.clientName] = (
+        gateway: gateway,
+        token: token,
+      );
     }
   }
 

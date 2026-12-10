@@ -60,6 +60,11 @@ class SettingsNotificationsController extends State<SettingsNotifications> {
     setState(() => isLoading = true);
     try {
       await service.retryRegistration();
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(e.toLocalizedString(context))));
     } finally {
       if (mounted) {
         setState(() {
