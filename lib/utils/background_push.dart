@@ -401,10 +401,7 @@ class BackgroundPush {
       token: token,
     );
     if (registered && client.isLogged() && token == _fcmToken) {
-      _registeredFirebase[client.clientName] = (
-        gateway: gateway,
-        token: token,
-      );
+      _registeredFirebase[client.clientName] = (gateway: gateway, token: token);
     }
   }
 

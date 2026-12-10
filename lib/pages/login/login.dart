@@ -94,7 +94,11 @@ class LoginController extends State<Login> {
         debugPrint('Integration login rejected: ${exception.error}');
       }
       if (!mounted) return;
-      setState(() => passwordError = exception.errorMessage);
+      setState(() {
+        passwordError = exception.error == MatrixError.M_LIMIT_EXCEEDED
+            ? L10n.of(context).tooManyRequestsWarning
+            : exception.errorMessage;
+      });
       return setState(() => loading = false);
     } catch (exception) {
       if (isIntegrationTest) {

@@ -39,6 +39,19 @@ class ApkVariantsTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "missing supported"):
             verify(self.full, self.slim)
 
+    def test_partial_x86_runtime(self):
+        self.make_apk(self.full, self.abis + ("x86",),
+                      omit=(("x86", "libapp.so"), ("x86", "libflutter.so")))
+        self.make_apk(self.slim, ("arm64-v8a",))
+        with self.assertRaisesRegex(ValueError, "incomplete Flutter runtime for x86"):
+            verify(self.full, self.slim)
+
+    def test_unexpected_universal_abi(self):
+        self.make_apk(self.full, self.abis + ("x86",))
+        self.make_apk(self.slim, ("arm64-v8a",))
+        with self.assertRaisesRegex(ValueError, "unexpected architectures"):
+            verify(self.full, self.slim)
+
     def test_wrong_arm64_abi(self):
         self.make_apk(self.full, self.abis)
         self.make_apk(self.slim, ("arm64-v8a", "x86_64"))

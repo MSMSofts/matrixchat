@@ -121,8 +121,27 @@ android {
             if (matrixchatArm64Only) {
                 abiFilters.clear()
                 abiFilters += listOf("arm64-v8a")
+            } else if (matrixchatCandidate || matrixchatSignedPreview) {
+                // Flutter release AOT does not support 32-bit x86. Never ship
+                // an ABI with native plugins but no Flutter runtime.
+                abiFilters.clear()
+                abiFilters += listOf("armeabi-v7a", "arm64-v8a", "x86_64")
             } else {
                 abiFilters += listOf("armeabi-v7a", "arm64-v8a", "x86_64", "x86")
+            }
+        }
+    }
+
+    // Some transitive AARs contain additional native architectures.
+    // Keep the packaged libraries consistent with the preview target.
+    if (matrixchatCandidate || matrixchatSignedPreview) {
+        packaging {
+            jniLibs {
+                excludes += "**/x86/*.so"
+                if (matrixchatArm64Only) {
+                    excludes += "**/armeabi-v7a/*.so"
+                    excludes += "**/x86_64/*.so"
+                }
             }
         }
     }

@@ -29,8 +29,11 @@ def inventory(path):
 def verify(universal, arm64):
     full = inventory(universal)
     slim = inventory(arm64)
-    if not {"armeabi-v7a", "arm64-v8a", "x86_64"} <= full.keys():
+    expected = {"armeabi-v7a", "arm64-v8a", "x86_64"}
+    if not expected <= full.keys():
         raise ValueError("Universal APK is missing supported architectures")
+    if set(full) != expected:
+        raise ValueError("Universal APK contains unexpected architectures")
     if set(slim) != {"arm64-v8a"}:
         raise ValueError("ARM64 APK contains unexpected architectures")
     if full["arm64-v8a"] != slim["arm64-v8a"]:
