@@ -4,7 +4,11 @@
 set -euo pipefail
 
 APK="$1"
-PACKAGE="com.msmsofts.matrixchat.private.lab"
+PACKAGE="${2:-com.msmsofts.matrixchat.private.lab}"
+case "$PACKAGE" in
+  com.msmsofts.matrixchat.private.lab|com.msmsofts.matrixchat.mixed.lab|com.msmsofts.matrixchat.mixed.preview) ;;
+  *) echo "Unexpected package ID"; exit 1 ;;
+esac
 DIAG="integration-diagnostics"
 mkdir -p "$DIAG"
 
@@ -96,7 +100,7 @@ if ! grep -F "$PACKAGE" "$DIAG/private-android-activities.txt" >/dev/null; then
   exit 1
 fi
 adb logcat -d -s AndroidRuntime:E flutter:E > "$DIAG/private-android-startup-errors.txt" 2>&1
-if grep -E 'FATAL EXCEPTION|Process: com\.msmsofts\.matrixchat\.private\.lab' "$DIAG/private-android-startup-errors.txt"; then
+if grep -F 'FATAL EXCEPTION' "$DIAG/private-android-startup-errors.txt" || grep -F "Process: $PACKAGE" "$DIAG/private-android-startup-errors.txt"; then
   echo "::error::Private Lab startup produced an Android fatal exception"
   exit 1
 fi

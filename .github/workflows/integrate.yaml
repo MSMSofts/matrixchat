@@ -12,6 +12,7 @@ jobs:
       - uses: webiny/action-conventional-commits@v1.4.2
         with:
           allowed-commit-types: feat,fix,docs,style,refactor,test,build,perf,ci,chore,revert,merge,wip,security
+      - run: python3 scripts/test_rc3_apk_variants.py
       - name: Check licenses
         uses: fsfe/reuse-action@v6
       - run: ./scripts/generate-locale-config.sh
@@ -31,7 +32,8 @@ jobs:
       - name: Check if pubspec.lock is up to date
         run: git diff --exit-code pubspec.lock
       - name: Check formatting
-        run: dart format lib/ test/ --set-exit-if-changed
+        run: |
+          dart format lib/ test/ --set-exit-if-changed || { git diff -- lib/ test/; exit 1; }
       - name: Check license compliance
         run: dart run license_checker check-licenses -c licenses.yaml --problematic
       - name: Check for unused translations
@@ -43,7 +45,13 @@ jobs:
         run: |
           dart pub global activate dependency_validator
           dart pub global run dependency_validator
-      - run: dart run dart_code_linter:metrics analyze lib --reporter=github
+      - name: Check Dart code metrics
+        run: |
+          dart run dart_code_linter:metrics analyze lib --reporter=github || {
+            status=$?
+            dart run dart_code_linter:metrics analyze lib || true
+            exit "$status"
+          }
       - run: dart run dart_code_linter:metrics check-unused-code lib
       - run: dart run dart_code_linter:metrics check-unused-files lib
       - run: dart run dart_code_linter:metrics check-unused-l10n lib
@@ -54,8 +62,8 @@ jobs:
             echo "❌ Found commented-out Dart code ending with semicolon."
             exit 1
           fi
-      - name: Add Firebase Messaging
-        run: ./scripts/add-firebase-messaging.sh
+      - name: Analyze optional Firebase integration (no credentials or APK)
+        run: ./scripts/add-firebase-messaging.sh --analysis-only
       - run: flutter analyze
 
   flutter_tests:
@@ -98,7 +106,7 @@ jobs:
             ~/.gradle/wrapper
           key: gradle-${{ runner.os }}-${{ hashFiles('**/*.gradle*', '**/gradle-wrapper.properties') }}
           restore-keys: gradle-${{ runner.os }}-
-      - run: ./scripts/add-firebase-messaging.sh
+      - run: flutter pub get --enforce-lockfile
       - run: flutter build apk --debug --target-platform android-x64
       - name: Upload Debug APK
         uses: actions/upload-artifact@v7
@@ -156,9 +164,9 @@ jobs:
           cache: true
       - name: Use specific XCode version
         run: sudo xcode-select --switch /Applications/Xcode_26.3.app
-      - run: ./scripts/add-firebase-messaging.sh
-      - run: flutter pub get
-      - run: flutter build ios --no-codesign
+      - run: flutter pub get --enforce-lockfile
+      - name: Build iOS without signing
+        run: bash scripts/retry_ci_build.sh xcode flutter build ios --no-codesign
 
   build_debug_macos:
     needs: [ code_tests ]
@@ -296,7 +304,24 @@ jobs:
             sudo chown -R "$(id -u):$(id -g)" "$sdk_root"
           fi
           image="system-images;android-$API_LEVEL;google_apis;x86_64"
-          timeout 600s bash "$tools_bin/sdkmanager" --sdk_root="$sdk_root" --install "platform-tools" "emulator" "$image" "ndk;28.2.13676358"
+          # SDK downloads can fail transiently (for example Premature EOF).
+          # Retry provisioning only; never retry or suppress test assertions.
+          sdk_ready=false
+          for attempt in 1 2 3; do
+            echo "Android SDK installation attempt $attempt/3"
+            if timeout 300s bash "$tools_bin/sdkmanager" --sdk_root="$sdk_root" --install "platform-tools" "emulator" "$image" "ndk;28.2.13676358" && \
+               [[ -x "$sdk_root/emulator/emulator" && -x "$sdk_root/platform-tools/adb" && -f "$sdk_root/system-images/android-$API_LEVEL/google_apis/x86_64/package.xml" && -f "$sdk_root/ndk/28.2.13676358/source.properties" ]]; then
+              sdk_ready=true
+              break
+            fi
+            if [[ "$attempt" -lt 3 ]]; then
+              sleep "$((attempt * 15))"
+            fi
+          done
+          if [[ "$sdk_ready" != true ]]; then
+            echo "::error::Android SDK installation failed after three attempts"
+            exit 1
+          fi
           printf 'no\n' | timeout 120s bash "$tools_bin/avdmanager" create avd --force --name "$avd_name" --package "$image" --abi google_apis/x86_64 --path "$avd_path"
           test -f "$avd_path/config.ini"
           printf 'hw.cpu.ncore=4\nhw.ramSize=4096\ndisk.dataPartition.size=4096M\n' >> "$avd_path/config.ini"

@@ -6,12 +6,15 @@
 import 'dart:convert';
 
 import 'package:fluffychat/config/app_config.dart';
+import 'package:fluffychat/config/setting_keys.dart';
 import 'package:fluffychat/l10n/l10n.dart';
 import 'package:fluffychat/pages/settings_notifications/push_rule_extensions.dart';
+import 'package:fluffychat/security/service_endpoint_policy.dart';
 import 'package:fluffychat/utils/localized_exception_extension.dart';
 import 'package:fluffychat/widgets/adaptive_dialogs/adaptive_dialog_action.dart';
 import 'package:fluffychat/widgets/adaptive_dialogs/show_modal_action_popup.dart';
 import 'package:fluffychat/widgets/adaptive_dialogs/show_ok_cancel_alert_dialog.dart';
+import 'package:fluffychat/widgets/adaptive_dialogs/show_text_input_dialog.dart';
 import 'package:fluffychat/widgets/future_loading_dialog.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:matrix/matrix.dart';
@@ -30,7 +33,50 @@ class SettingsNotifications extends StatefulWidget {
 class SettingsNotificationsController extends State<SettingsNotifications> {
   bool isLoading = false;
 
-  Future<void> onPusherTap(Pusher pusher) async {
+  Future<void> configureGateway() async {
+    final gateway = await showTextInputDialog(
+      context: context,
+      title: 'Matrix push gateway',
+      message:
+          'Only use a trusted, independently operated Matrix push gateway. '
+          'It receives push tokens and delivery metadata.',
+      initialText: AppSettings.pushNotificationsGatewayUrl.value,
+      hintText: 'https://your-gateway.example/_matrix/push/v1/notify',
+      validator: (value) =>
+          ServiceEndpointPolicy.permitsPushGateway(value.trim())
+          ? null
+          : 'Enter an authorized HTTPS Matrix push endpoint.',
+    );
+    if (!mounted || gateway == null) return;
+    await AppSettings.pushNotificationsGatewayUrl.setItem(gateway.trim());
+    if (!mounted) return;
+    await retryPush();
+  }
+
+  Future<void> retryPush() async {
+    if (isLoading) return;
+    final service = Matrix.of(context).backgroundPush;
+    if (service == null) return;
+    setState(() => isLoading = true);
+    try {
+      await service.retryRegistration();
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(e.toLocalizedString(context))));
+    } finally {
+      if (mounted) {
+        setState(() {
+          isLoading = false;
+          _pusherFuture = null;
+        });
+      }
+    }
+  }
+
+  Future<void> onPusherTap(Client client, Pusher pusher) async {
+    if (!mounted || Matrix.of(context).client != client) return;
     final delete = await showModalActionPopup<bool>(
       context: context,
       title: pusher.deviceDisplayName,
@@ -45,23 +91,32 @@ class SettingsNotificationsController extends State<SettingsNotifications> {
       ],
     );
     if (delete != true) return;
-    if (!mounted) return;
+    if (!mounted || Matrix.of(context).client != client) return;
 
     final success = await showFutureLoadingDialog(
       context: context,
-      future: () => Matrix.of(context).client.deletePusher(
+      future: () => client.deletePusher(
         PusherId(appId: pusher.appId, pushkey: pusher.pushkey),
       ),
     );
 
-    if (success.error != null) return;
+    if (!mounted || success.error != null) return;
 
     setState(() {
-      pusherFuture = null;
+      _pusherFuture = null;
     });
   }
 
-  Future<List<Pusher>?>? pusherFuture;
+  Client? _pusherClient;
+  Future<List<Pusher>?>? _pusherFuture;
+
+  Future<List<Pusher>?> pushersFor(Client client) {
+    if (!identical(_pusherClient, client)) {
+      _pusherClient = client;
+      _pusherFuture = null;
+    }
+    return _pusherFuture ??= client.getPushers();
+  }
 
   Future<void> togglePushRule(PushRuleKind kind, PushRule pushRule) async {
     setState(() {

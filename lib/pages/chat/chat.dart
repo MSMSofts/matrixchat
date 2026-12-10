@@ -89,6 +89,22 @@ class ChatPage extends StatelessWidget {
       );
     }
 
+    if (privateMixedEnabled) {
+      return _RoomModePage(
+        key: ObjectKey(room),
+        room: room,
+        ordinary: (activate) => ChatPageWithRoom(
+          key: Key('chat_page_${roomId}_${eventId}_$action'),
+          room: room,
+          shareItems: shareItems,
+          eventId: eventId,
+          timeline: timeline,
+          action: action,
+          onActivatePrivate: activate,
+        ),
+      );
+    }
+
     if (privateLabEnabled) {
       final database = room.client.database;
       if (kIsWeb || database is! VaultMatrixDatabase) {
@@ -110,12 +126,118 @@ class ChatPage extends StatelessWidget {
   }
 }
 
+/// Do not construct the ordinary composer while the local policy is unknown.
+class _RoomModePage extends StatefulWidget {
+  const _RoomModePage({super.key, required this.room, required this.ordinary});
+
+  final Room room;
+  final Widget Function(VoidCallback) ordinary;
+
+  @override
+  State<_RoomModePage> createState() => _RoomModePageState();
+}
+
+class _RoomModePageState extends State<_RoomModePage> {
+  late Future<PrivateRoomMode> _mode = _resolve();
+  bool _activating = false;
+
+  Future<PrivateRoomMode> _resolve() async {
+    final client = widget.room.client;
+    if (client is! PrivateLabClient) return PrivateRoomMode.blocked;
+    return client.roomMode(widget.room.id);
+  }
+
+  Future<void> _activate() async {
+    if (_activating) return;
+    final client = widget.room.client;
+    if (client is! PrivateLabClient) return;
+    final consent = await showOkCancelAlertDialog(
+      context: context,
+      title: 'Activate Private for this room?',
+      message:
+          'Experimental. This device will no longer send ordinary '
+          'messages in this room. Previous messages are not re-encrypted. '
+          'Both users must set up Private manually.',
+      okLabel: 'Activate Private',
+      cancelLabel: L10n.of(context).cancel,
+    );
+    if (!mounted || consent != OkCancelResult.ok || _activating) return;
+    setState(() => _activating = true);
+    try {
+      if (widget.room.hasActiveMatrixRtcCall ||
+          Matrix.of(context).activeCallRoomId.value == widget.room.id) {
+        throw StateError('Close the active call before Private activation.');
+      }
+      await client.checkPrivateEnrollment(widget.room);
+      if (!mounted) return;
+      await client.activatePrivateRoom(widget.room.id);
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text(
+              'Private needs two joined users with one verified device each. '
+              'Check encryption and retry after pending sends.',
+            ),
+          ),
+        );
+      }
+    } finally {
+      if (mounted) {
+        setState(() {
+          _activating = false;
+          _mode = _resolve();
+        });
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => FutureBuilder<PrivateRoomMode>(
+    future: _mode,
+    builder: (context, snapshot) {
+      if (_activating || snapshot.connectionState != ConnectionState.done) {
+        return const Scaffold(body: Center(child: CircularProgressIndicator()));
+      }
+      if (!snapshot.hasError && snapshot.data == PrivateRoomMode.ordinary) {
+        return widget.ordinary(() => unawaited(_activate()));
+      }
+      final database = widget.room.client.database;
+      if (!snapshot.hasError &&
+          snapshot.data == PrivateRoomMode.private &&
+          !kIsWeb &&
+          database is VaultMatrixDatabase) {
+        return PrivateLabPage(
+          room: widget.room,
+          database: database.vault.database,
+        );
+      }
+      return Scaffold(
+        appBar: AppBar(title: const Text('Private room protection')),
+        body: Center(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Text('Room policy unavailable. Sending is blocked.'),
+              TextButton(
+                onPressed: () => setState(() => _mode = _resolve()),
+                child: const Text('Retry'),
+              ),
+            ],
+          ),
+        ),
+      );
+    },
+  );
+}
+
 class ChatPageWithRoom extends StatefulWidget {
   final Room room;
   final List<ShareItem>? shareItems;
   final String? eventId;
   final Timeline? timeline;
   final String? action;
+  final VoidCallback? onActivatePrivate;
 
   const ChatPageWithRoom({
     super.key,
@@ -124,6 +246,7 @@ class ChatPageWithRoom extends StatefulWidget {
     this.eventId,
     this.timeline,
     this.action,
+    this.onActivatePrivate,
   });
 
   @override
@@ -135,6 +258,13 @@ class ChatController extends State<ChatPageWithRoom>
   Room get room => sendingClient.getRoomById(roomId) ?? widget.room;
 
   late Client sendingClient;
+
+  VoidCallback? get onActivatePrivate =>
+      room.client == widget.room.client &&
+          RoomCryptoPolicy.canEncryptRoom(room) &&
+          room.isDirectChat
+      ? widget.onActivatePrivate
+      : null;
 
   Timeline? timeline;
 
@@ -353,6 +483,11 @@ class ChatController extends State<ChatPageWithRoom>
     final prefs = Matrix.of(context).store;
     final singleAccount = Matrix.of(context).securityPolicyClients.length == 1;
     try {
+      if (privateMixedEnabled &&
+          account is PrivateLabClient &&
+          await account.roomMode(roomId) != PrivateRoomMode.ordinary) {
+        return;
+      }
       final draft = await vault.read(roomId);
       if (!mounted || revision != _draftRevision || account != sendingClient) {
         return;
@@ -382,7 +517,8 @@ class ChatController extends State<ChatPageWithRoom>
   Future<void> _saveDraft(DraftVault vault, String text) async {
     if (!AppSettings.persistEncryptedDrafts.value) return;
     try {
-      await vault.write(roomId, text);
+      final target = room;
+      await ordinaryRoomAction(target, () => vault.write(target.id, text));
     } catch (_) {
       Logs().w('Encrypted draft could not be saved.');
     }
@@ -408,11 +544,29 @@ class ChatController extends State<ChatPageWithRoom>
     }
     final proceed = await showTrustUserInRoomDialog(context, room);
     if (!mounted || !proceed) return;
-    for (final item in shareItems) {
-      if (item is FileShareItem) continue;
-      if (item is TextShareItem) room.sendTextEvent(item.value);
-      if (item is ContentShareItem) room.sendEvent(item.value.copy());
+    final target = room;
+    try {
+      await ordinaryRoomAction(target, () async {
+        for (final item in shareItems) {
+          if (item is FileShareItem) continue;
+          if (item is TextShareItem) {
+            await target.sendTextEvent(item.value, parseCommands: false);
+          }
+          if (item is ContentShareItem &&
+              !item.value.containsKey(PrivateGateway.eventField)) {
+            await target.sendEvent(item.value.copy());
+          }
+        }
+      });
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Share blocked by room policy.')),
+        );
+      }
+      return;
     }
+    if (!mounted || room != target) return;
     final files = shareItems
         .whereType<FileShareItem>()
         .map((item) => item.value)
@@ -519,7 +673,9 @@ class ChatController extends State<ChatPageWithRoom>
       },
     );
 
-    sendingClient = Matrix.of(context).client;
+    sendingClient = privateMixedEnabled
+        ? widget.room.client
+        : Matrix.of(context).client;
     final lastEventThreadId =
         room.lastEvent?.relationshipType == RelationshipTypes.thread
         ? room.lastEvent?.relationshipEventId
@@ -792,6 +948,7 @@ class ChatController extends State<ChatPageWithRoom>
   TextEditingController sendController = TextEditingController();
 
   void setSendingClient(Client c) {
+    if (privateMixedEnabled && c != widget.room.client) return;
     _draftRevision++;
     _storeInputTimeoutTimer?.cancel();
     // first cancel typing with the old sending client
@@ -870,7 +1027,8 @@ class ChatController extends State<ChatPageWithRoom>
       return;
     }
     // In strict mode, do not allow SDK slash commands to bypass the send policy.
-    if (AppSettings.requireEncryptedRooms.value ||
+    if (privateMixedEnabled ||
+        AppSettings.requireEncryptedRooms.value ||
         AppSettings.requireVerifiedIdentities.value) {
       parseCommands = false;
     }
@@ -885,12 +1043,15 @@ class ChatController extends State<ChatPageWithRoom>
             AppSettings.persistEncryptedDrafts.value
         ? _saveDraft(draftVault, sentText)
         : Future<void>.value();
-    final sendFuture = targetRoom.sendTextEvent(
-      sentText,
-      inReplyTo: replyEvent,
-      editEventId: editEvent?.eventId,
-      parseCommands: parseCommands,
-      threadRootEventId: activeThreadId,
+    final sendFuture = ordinaryRoomAction(
+      targetRoom,
+      () => targetRoom.sendTextEvent(
+        sentText,
+        inReplyTo: replyEvent,
+        editEventId: editEvent?.eventId,
+        parseCommands: parseCommands,
+        threadRootEventId: activeThreadId,
+      ),
     );
     unawaited(() async {
       try {
@@ -1129,18 +1290,22 @@ class ChatController extends State<ChatPageWithRoom>
     );
 
     try {
-      await room.sendFileEvent(
-        file,
-        inReplyTo: replyEvent,
-        threadRootEventId: activeThreadId,
-        extraContent: {
-          'info': {...file.info, 'duration': duration},
-          'org.matrix.msc3245.voice': {},
-          'org.matrix.msc1767.audio': {
-            'duration': duration,
-            'waveform': waveform,
+      final target = room;
+      await ordinaryRoomMedia(
+        target,
+        () => target.sendFileEvent(
+          file,
+          inReplyTo: replyEvent,
+          threadRootEventId: activeThreadId,
+          extraContent: {
+            'info': {...file.info, 'duration': duration},
+            'org.matrix.msc3245.voice': {},
+            'org.matrix.msc1767.audio': {
+              'duration': duration,
+              'waveform': waveform,
+            },
           },
-        },
+        ),
       );
     } catch (e) {
       if (!mounted) return;

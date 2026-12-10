@@ -1,4 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- SPDX-FileCopyrightText: 2026 MatrixChat contributors
      SPDX-License-Identifier: AGPL-3.0-or-later -->
-<resources><color name="matrixchat_brand_background">#10243A</color></resources>
+<resources><color name="matrixchat_brand_background">#10243A</color>    <color name="matrixchat_splash_background">#10243A</color>
+</resources>

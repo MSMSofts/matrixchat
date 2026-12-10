@@ -22,6 +22,7 @@ import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:http/http.dart' as http;
 import 'package:material_ui/material_ui.dart';
 import 'package:matrix/matrix.dart';
+import 'package:matrixchat_private_matrix/matrixchat_private_matrix.dart';
 import 'package:unifiedpush/unifiedpush.dart';
 import 'package:unifiedpush_ui/unifiedpush_ui.dart';
 
@@ -56,6 +57,15 @@ class BackgroundPush {
 
   final pendingTests = <String, Completer<void>>{};
   bool firebaseEnabled = false;
+  late final Future<void> _initialization;
+  final _registeredFirebase = <String, ({String gateway, String token})>{};
+
+  bool firebaseRegistered(Client client) =>
+      client.isLogged() &&
+      (_fcmToken?.isNotEmpty ?? false) &&
+      _registeredFirebase[client.clientName]?.gateway ==
+          AppSettings.pushNotificationsGatewayUrl.value &&
+      _registeredFirebase[client.clientName]?.token == _fcmToken;
 
   //<GOOGLE_SERVICES>final firebase = FcmSharedIsolate();
 
@@ -64,7 +74,6 @@ class BackgroundPush {
   bool upAction = false;
 
   Future<void> _init() async {
-    //<GOOGLE_SERVICES>firebaseEnabled = true;
     try {
       mainIsolateReceivePort?.listen((message) async {
         try {
@@ -100,7 +109,7 @@ class BackgroundPush {
       }
       await _flutterLocalNotificationsPlugin.initialize(
         settings: const InitializationSettings(
-          android: AndroidInitializationSettings('notifications_icon'),
+          android: AndroidInitializationSettings('matrixchat_notification'),
           iOS: DarwinInitializationSettings(),
         ),
         onDidReceiveNotificationResponse: (response) => notificationTap(
@@ -123,6 +132,7 @@ class BackgroundPush {
       //<GOOGLE_SERVICES>    flutterLocalNotificationsPlugin: _flutterLocalNotificationsPlugin,
       //<GOOGLE_SERVICES>  ),
       //<GOOGLE_SERVICES>);
+      //<GOOGLE_SERVICES>firebaseEnabled = true;
       if (Platform.isAndroid) {
         await UnifiedPush.initialize(
           onNewEndpoint: _newUpEndpoint,
@@ -137,7 +147,7 @@ class BackgroundPush {
   }
 
   BackgroundPush._(this._clients) {
-    _init();
+    _initialization = _init();
   }
 
   factory BackgroundPush.clientOnly(List<Client> clients) {
@@ -155,18 +165,27 @@ class BackgroundPush {
     return instance;
   }
 
-  /// Makes sure that there is exactly ONE pusher with these settings for this
-  /// client and deletes all other pushers if not.
+  /// Register this device without removing another device's pusher.
   Future<void> setupPusher({
     required Client client,
     String? gatewayUrl,
     String? token,
   }) async {
-    if (token == null ||
+    await _registerPusher(client: client, gatewayUrl: gatewayUrl, token: token);
+  }
+
+  Future<bool> _registerPusher({
+    required Client client,
+    required String? gatewayUrl,
+    required String? token,
+  }) async {
+    if (!client.isLogged() ||
+        token == null ||
         token.isEmpty ||
+        gatewayUrl == null ||
         !ServiceEndpointPolicy.permitsPushGateway(gatewayUrl)) {
-      Logs().w('[Push] No authorized HTTPS gateway configured.');
-      return;
+      Logs().w('[Push] Missing login, token or authorized HTTPS gateway.');
+      return false;
     }
     if (PlatformInfos.isIOS) {
       //<GOOGLE_SERVICES>await firebase.requestPermission();
@@ -188,16 +207,17 @@ class BackgroundPush {
         [];
 
     // we need the deviceAppId to remove potential legacy pusher
-    var deviceAppId = '${AppConfig.pushNotificationsAppId}.${client.deviceID}';
+    var deviceAppId = privateMixedEnabled
+        ? AppConfig.pushNotificationsAppId
+        : '${AppConfig.pushNotificationsAppId}.${client.deviceID}';
     // appId may only be up to 64 chars as per spec
     if (deviceAppId.length > 64) {
       deviceAppId = deviceAppId.substring(0, 64);
     }
     final thisAppId = deviceAppId;
-    if (gatewayUrl == null) {
-      Logs().w('[Push] Missing required push credentials');
-      return;
-    }
+    final pusherFormat = privateLabEnabled
+        ? 'event_id_only'
+        : AppSettings.pushNotificationsPusherFormat.value;
 
     if (pushers.any(
       (currentPusher) =>
@@ -207,35 +227,27 @@ class BackgroundPush {
           currentPusher.kind == 'http' &&
           currentPusher.appId == thisAppId &&
           currentPusher.appDisplayName == appDisplayName &&
-          currentPusher.deviceDisplayName == client.deviceName &&
+          currentPusher.deviceDisplayName == PlatformInfos.appDisplayName &&
           currentPusher.lang == 'en' &&
           currentPusher.data.url.toString() == gatewayUrl &&
-          currentPusher.data.format ==
-              AppSettings.pushNotificationsPusherFormat.value &&
+          currentPusher.data.format == pusherFormat &&
           currentPusher.data.additionalProperties['data_message'] ==
-              pusherDataMessageFormat,
+              pusherDataMessageFormat &&
+          (!privateMixedEnabled ||
+              currentPusher.data.additionalProperties['default_payload']
+                      is Map &&
+                  (currentPusher.data.additionalProperties['default_payload']
+                          as Map)['client_name'] ==
+                      client.clientName),
     )) {
       Logs().i('[Push] Pusher already set for ${client.deviceID}');
-      return;
+      return true;
     }
 
-    if (!client.isLogged()) return;
+    if (!client.isLogged()) return false;
 
-    final legacyPushers = pushers.where(
-      (pusher) => pusher.appId == thisAppId && pusher.pushkey == token,
-    );
-    for (final pusher in legacyPushers) {
-      try {
-        await client.deletePusher(pusher);
-        Logs().i('[Push] Removed legacy pusher for ${client.deviceID}');
-      } catch (err) {
-        Logs().w(
-          '[Push] Failed to remove old pusher for ${client.deviceID}',
-          err,
-        );
-      }
-    }
-
+    // Matrix updates the same app_id/pushkey pair on POST. Do not delete the
+    // old registration first: a failed POST must not remove working push.
     Logs().i('Need to set new pusher for ${client.clientName}');
     try {
       await client.postPusher(
@@ -247,9 +259,11 @@ class BackgroundPush {
           lang: 'en',
           data: PusherData(
             url: Uri.parse(gatewayUrl),
-            format: AppSettings.pushNotificationsPusherFormat.value,
+            format: pusherFormat,
             additionalProperties: {
               'client_name': client.clientName,
+              if (privateMixedEnabled)
+                'default_payload': {'client_name': client.clientName},
               'data_message': pusherDataMessageFormat,
             },
           ),
@@ -257,8 +271,10 @@ class BackgroundPush {
         ),
         append: true,
       );
+      return true;
     } catch (e, s) {
       Logs().e('[Push] Unable to set pushers', e, s);
+      return false;
     }
   }
 
@@ -267,6 +283,8 @@ class BackgroundPush {
   static bool _wentToRoomOnStartup = false;
 
   Future<void> setupPush(BuildContext context) async {
+    await _initialization;
+    if (!context.mounted) return;
     if (PlatformInfos.isAndroid &&
         (await UnifiedPush.getDistributors()).isNotEmpty &&
         context.mounted) {
@@ -283,12 +301,12 @@ class BackgroundPush {
         if (client.onLoginStateChanged.value != LoginState.loggedIn ||
             !PlatformInfos.isMobile ||
             matrix == null) {
-          return;
+          continue;
         }
         // Do not setup unifiedpush if this has been initialized by
         // an unifiedpush action
         if (upAction) {
-          return;
+          break;
         }
         await setupFirebase(client);
       }
@@ -341,12 +359,17 @@ class BackgroundPush {
   }
 
   Future<void> setupFirebase(Client client) async {
+    await _initialization;
+    _registeredFirebase.remove(client.clientName);
     Logs().v('Setup firebase');
     if (!firebaseEnabled) {
       await _noFcmWarning();
       return;
     }
-    if (_fcmToken?.isEmpty ?? true) {
+    // Refresh on each explicit registration attempt. A cached token can
+    // become invalid after Play Services or app data changes.
+    _fcmToken = null;
+    {
       if (PlatformInfos.isIOS) {
         //<GOOGLE_SERVICES>await firebase.requestPermission();
       }
@@ -355,7 +378,7 @@ class BackgroundPush {
         try {
           await Future.delayed(const Duration(seconds: 1));
           //<GOOGLE_SERVICES>_fcmToken = await firebase.getToken();
-          if (_fcmToken != null) break;
+          if (_fcmToken?.isNotEmpty == true) break;
         } catch (e, s) {
           Logs().w(
             '[Push] cannot get token - try ($i/$max)',
@@ -364,21 +387,54 @@ class BackgroundPush {
           );
         }
       }
-      if (_fcmToken == null) {
+      if (_fcmToken?.isNotEmpty != true) {
         await _noFcmWarning();
         return;
       }
     }
-    await setupPusher(
+    final gateway = AppSettings.pushNotificationsGatewayUrl.value;
+    final token = _fcmToken;
+    if (token == null || token.isEmpty) return;
+    final registered = await _registerPusher(
       client: client,
-      gatewayUrl: AppSettings.pushNotificationsGatewayUrl.value,
-      token: _fcmToken,
+      gatewayUrl: gateway,
+      token: token,
     );
+    if (registered && client.isLogged() && token == _fcmToken) {
+      _registeredFirebase[client.clientName] = (gateway: gateway, token: token);
+    }
+  }
+
+  /// Explicit retry after configuring the independently operated gateway.
+  Future<void> retryRegistration() async {
+    await _initialization;
+    final endpoint = AppSettings.unifiedPushEndpoint.value;
+    if (PlatformInfos.isAndroid && endpoint.isNotEmpty) {
+      final discovered = AppSettings.unifiedPushGateway.value;
+      final gateway = ServiceEndpointPolicy.permitsPushGateway(discovered)
+          ? discovered
+          : AppSettings.pushNotificationsGatewayUrl.value;
+      var ok = clients.any((client) => client.isLogged());
+      for (final client in clients.where((client) => client.isLogged())) {
+        final registered = await _registerPusher(
+          client: client,
+          gatewayUrl: gateway,
+          token: endpoint,
+        );
+        ok = ok && registered;
+      }
+      await AppSettings.unifiedPushRegistered.setItem(ok);
+      return;
+    }
+    for (final client in clients.where((client) => client.isLogged())) {
+      await setupFirebase(client);
+    }
   }
 
   Future<void> _newUpEndpoint(PushEndpoint newPushEndpoint, String i) async {
     final newEndpoint = newPushEndpoint.url;
     upAction = true;
+    await AppSettings.unifiedPushRegistered.setItem(false);
     if (newEndpoint.isEmpty) {
       await _upUnregistered(i);
       return;
@@ -387,6 +443,8 @@ class BackgroundPush {
       Logs().w('[Push] Rejected insecure distributor endpoint.');
       return;
     }
+    await AppSettings.unifiedPushEndpoint.setItem(newEndpoint);
+    await AppSettings.unifiedPushGateway.setItem('');
     var endpoint = AppSettings.pushNotificationsGatewayUrl.value;
     try {
       final url = Uri.parse(newEndpoint)
@@ -408,7 +466,10 @@ class BackgroundPush {
         if (res['gateway'] == 'matrix' ||
             (res['unifiedpush'] is Map &&
                 res['unifiedpush']['gateway'] == 'matrix')) {
-          endpoint = url;
+          if (ServiceEndpointPolicy.permitsPushGateway(url)) {
+            endpoint = url;
+            await AppSettings.unifiedPushGateway.setItem(url);
+          }
         }
       } finally {
         client.close();
@@ -421,15 +482,21 @@ class BackgroundPush {
       return;
     }
 
-    for (final client in clients) {
-      await setupPusher(
+    final loggedIn = clients.where((client) => client.isLogged()).toList();
+    var allRegistered = loggedIn.isNotEmpty;
+    for (final client in loggedIn) {
+      final registered = await _registerPusher(
         client: client,
         gatewayUrl: endpoint,
         token: newEndpoint,
       );
+      allRegistered = allRegistered && registered;
     }
     await AppSettings.unifiedPushEndpoint.setItem(newEndpoint);
-    await AppSettings.unifiedPushRegistered.setItem(true);
+    await AppSettings.unifiedPushRegistered.setItem(allRegistered);
+    if (!allRegistered) {
+      Logs().w('[Push] UnifiedPush endpoint exists; registration incomplete.');
+    }
   }
 
   Future<void> _upUnregistered(String i) async {
@@ -438,6 +505,7 @@ class BackgroundPush {
     await AppSettings.unifiedPushEndpoint.setItem(
       AppSettings.unifiedPushEndpoint.defaultValue,
     );
+    await AppSettings.unifiedPushGateway.setItem('');
     await AppSettings.unifiedPushRegistered.setItem(false);
   }
 

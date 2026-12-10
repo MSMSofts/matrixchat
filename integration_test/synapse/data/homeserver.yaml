@@ -875,16 +875,19 @@ log_config: "/data/localhost.log.config"
 #  per_second: 0.1
 #  burst_count: 5
 #
-#rc_login:
-#  address:
-#    per_second: 0.17
-#    burst_count: 3
-#  account:
-#    per_second: 0.17
-#    burst_count: 3
-#  failed_attempts:
-#    per_second: 0.17
-#    burst_count: 3
+## Disposable integration fixture only: the recovery journey deliberately
+## creates and removes multiple sessions within seconds. Keep failed-password
+## throttling at the default and never apply this fixture to production.
+rc_login:
+  address:
+    per_second: 2
+    burst_count: 30
+  account:
+    per_second: 2
+    burst_count: 30
+  failed_attempts:
+    per_second: 0.17
+    burst_count: 3
 #
 #rc_admin_redaction:
 #  per_second: 1

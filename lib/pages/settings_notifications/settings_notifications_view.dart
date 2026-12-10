@@ -29,7 +29,8 @@ class SettingsNotificationsView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final pushRules = Matrix.of(context).client.globalPushRules;
+    final client = Matrix.of(context).client;
+    final pushRules = client.globalPushRules;
     final pushCategories = [
       if (pushRules?.override?.isNotEmpty ?? false)
         (rules: pushRules?.override ?? [], kind: PushRuleKind.override),
@@ -49,7 +50,8 @@ class SettingsNotificationsView extends StatelessWidget {
       ),
       body: MaxWidthBody(
         child: StreamBuilder(
-          stream: Matrix.of(context).client.onSync.stream.where(
+          key: ValueKey(client),
+          stream: client.onSync.stream.where(
             (syncUpdate) =>
                 syncUpdate.accountData?.any(
                   (accountData) => accountData.type == 'm.push_rules',
@@ -136,7 +138,40 @@ class SettingsNotificationsView extends StatelessWidget {
                       Divider(color: theme.dividerColor),
                     ],
 
-                  if (pushService?.firebaseEnabled != true)
+                  if (PlatformInfos.isMobile) ...[
+                    ListTile(
+                      title: const Text('Matrix push gateway'),
+                      subtitle: Text(
+                        AppSettings.pushNotificationsGatewayUrl.value.isEmpty
+                            ? 'Not configured'
+                            : AppSettings.pushNotificationsGatewayUrl.value,
+                      ),
+                      onTap: controller.isLoading
+                          ? null
+                          : controller.configureGateway,
+                    ),
+                    ListTile(
+                      title: const Text('Push registration'),
+                      subtitle: Text(
+                        AppSettings.unifiedPushRegistered.value
+                            ? 'UnifiedPush registered'
+                            : pushService?.firebaseRegistered(
+                                    Matrix.of(context).client,
+                                  ) ==
+                                  true
+                            ? 'FCM registered with homeserver'
+                            : 'Not registered',
+                      ),
+                      trailing: IconButton(
+                        icon: const Icon(Icons.refresh),
+                        onPressed: controller.isLoading
+                            ? null
+                            : controller.retryPush,
+                      ),
+                    ),
+                  ],
+                  if (PlatformInfos.isMobile &&
+                      pushService?.firebaseEnabled != true)
                     ListTile(
                       title: Text(L10n.of(context).buildDoesNotSupportFirebase),
                       leading: Icon(
@@ -202,19 +237,18 @@ class SettingsNotificationsView extends StatelessWidget {
                     ),
                   ),
                   FutureBuilder<List<Pusher>?>(
-                    future: controller.pusherFuture ??= Matrix.of(
-                      context,
-                    ).client.getPushers(),
+                    key: ValueKey(client),
+                    future: controller.pushersFor(client),
                     builder: (context, snapshot) {
                       if (snapshot.hasError) {
-                        Center(
+                        return Center(
                           child: Text(
                             snapshot.error!.toLocalizedString(context),
                           ),
                         );
                       }
                       if (snapshot.connectionState != ConnectionState.done) {
-                        const Center(
+                        return const Center(
                           child: CircularProgressIndicator.adaptive(
                             strokeWidth: 2,
                           ),
@@ -237,7 +271,8 @@ class SettingsNotificationsView extends StatelessWidget {
                           itemBuilder: (_, i) => ListTile(
                             title: Text(pushers[i].appId),
                             subtitle: Text(pushers[i].data.url.toString()),
-                            onTap: () => controller.onPusherTap(pushers[i]),
+                            onTap: () =>
+                                controller.onPusherTap(client, pushers[i]),
                           ),
                         ),
                       );

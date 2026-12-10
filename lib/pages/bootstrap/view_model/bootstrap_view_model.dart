@@ -126,18 +126,15 @@ class BootstrapViewModel extends ValueNotifier<BootstrapViewModelState> {
       value.cryptoIdentityState = await client.getCryptoIdentityState();
       var tries = 0;
       const max = 10;
-      while (value.cryptoIdentityState?.connected != true) {
+      while (value.cryptoIdentityState?.connected != true && tries < max) {
         Logs().d('Waiting for secrets... [$tries/$max]');
-        if (tries >= max) return;
         await Future.delayed(const Duration(seconds: 1));
         value.cryptoIdentityState = await client.getCryptoIdentityState();
         tries++;
       }
 
-      if (value.cryptoIdentityState?.connected != true) {
-        value.waitingForSecrets = false;
-        value.noSecretsreceived = true;
-      }
+      value.waitingForSecrets = false;
+      value.noSecretsreceived = value.cryptoIdentityState?.connected != true;
     }
     notifyListeners();
   }
@@ -191,6 +188,7 @@ class BootstrapViewModel extends ValueNotifier<BootstrapViewModelState> {
       PlatformInfos.isMobile || PlatformInfos.isDesktop;
 
   Future<void> unlock(BuildContext context) async {
+    if (value.isLoading) return;
     final key = enterPassphraseOrRecovController.text.trim();
     if (key.isEmpty) return;
 
@@ -201,8 +199,10 @@ class BootstrapViewModel extends ValueNotifier<BootstrapViewModelState> {
     notifyListeners();
     try {
       await client.restoreCryptoIdentity(key);
-      value.isLoading = false;
+      if (!context.mounted) return;
       value.cryptoIdentityState = await client.getCryptoIdentityState();
+      if (!context.mounted) return;
+      value.isLoading = false;
       notifyListeners();
       return;
     } catch (e, s) {
@@ -214,12 +214,11 @@ class BootstrapViewModel extends ValueNotifier<BootstrapViewModelState> {
           Logs().wtf(errorMessage, e, s);
         }
       }
+      if (!context.mounted) return;
       value.isLoading = false;
       value.unlockWithError = e;
       notifyListeners();
-      if (supportsSecureStorage) {
-        await FlutterSecureStorage().delete(key: _secureStorageKey);
-      }
+      // A failed restore is not consent to erase the stored recovery key.
       return;
     }
   }
@@ -266,6 +265,7 @@ class BootstrapViewModel extends ValueNotifier<BootstrapViewModelState> {
     if (file == null) return;
     try {
       final key = await file.readAsString();
+      if (!context.mounted) return;
       enterPassphraseOrRecovController.text = key;
     } catch (e, s) {
       Logs().d('Unable to read recovery key file', e, s);
@@ -274,6 +274,7 @@ class BootstrapViewModel extends ValueNotifier<BootstrapViewModelState> {
           context,
         ).showSnackBar(SnackBar(content: Text(e.toLocalizedString(context))));
       }
+      return;
     }
     if (context.mounted) await unlock(context);
   }
@@ -284,7 +285,7 @@ class BootstrapViewModel extends ValueNotifier<BootstrapViewModelState> {
   ) async {
     final path = await FilePicker.saveFile(
       fileName:
-          'FluffyChat-Recovery-Key-${DateTime.now().toIso8601String()}.txt',
+          'MatrixChat-Recovery-Key-${DateTime.now().toIso8601String()}.txt',
       bytes: Uint8List.fromList(value.recoveryKey!.codeUnits),
     );
     if (path == null) return;

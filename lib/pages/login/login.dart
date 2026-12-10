@@ -6,11 +6,11 @@
 import 'dart:async';
 
 import 'package:fluffychat/l10n/l10n.dart';
+import 'package:fluffychat/main.dart';
 import 'package:fluffychat/utils/localized_exception_extension.dart';
 import 'package:fluffychat/widgets/adaptive_dialogs/show_ok_cancel_alert_dialog.dart';
 import 'package:fluffychat/widgets/adaptive_dialogs/show_text_input_dialog.dart';
 import 'package:fluffychat/widgets/future_loading_dialog.dart';
-import 'package:fluffychat/widgets/matrix.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:matrix/matrix.dart';
@@ -38,7 +38,7 @@ class LoginController extends State<Login> {
       setState(() => showPassword = !loading && !showPassword);
 
   Future<void> login() async {
-    final matrix = Matrix.of(context);
+    if (loading) return;
     if (usernameController.text.isEmpty) {
       setState(() => usernameError = L10n.of(context).pleaseEnterYourUsername);
     } else {
@@ -74,7 +74,7 @@ class LoginController extends State<Login> {
       } else {
         identifier = AuthenticationUserIdentifier(user: username);
       }
-      final client = await matrix.getLoginClient();
+      final client = widget.client;
       await client.login(
         LoginType.mLoginPassword,
         identifier: identifier,
@@ -90,9 +90,21 @@ class LoginController extends State<Login> {
         context.go('/backup');
       }
     } on MatrixException catch (exception) {
-      setState(() => passwordError = exception.errorMessage);
+      if (isIntegrationTest) {
+        debugPrint('Integration login rejected: ${exception.error}');
+      }
+      if (!mounted) return;
+      setState(() {
+        passwordError = exception.error == MatrixError.M_LIMIT_EXCEEDED
+            ? L10n.of(context).tooManyRequestsWarning
+            : exception.errorMessage;
+      });
       return setState(() => loading = false);
     } catch (exception) {
+      if (isIntegrationTest) {
+        debugPrint('Integration login error type: ${exception.runtimeType}');
+      }
+      if (!mounted) return;
       setState(() => passwordError = exception.toString());
       return setState(() => loading = false);
     }

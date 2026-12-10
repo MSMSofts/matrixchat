@@ -22,15 +22,22 @@ class BootstrapPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final client = Matrix.of(context).client;
     return ViewModelBuilder(
-      create: () =>
-          BootstrapViewModel(client: Matrix.of(context).client, reset: reset),
+      key: ValueKey((client.clientName, client.deviceID, reset)),
+      create: () => BootstrapViewModel(client: client, reset: reset),
       builder: (context, viewModel, _) {
         final cryptoIdentityState = viewModel.value.cryptoIdentityState;
-        if (cryptoIdentityState?.connected == true && !reset) {
-          WidgetsBinding.instance.addPostFrameCallback(
-            (_) => viewModel.goToRoomsPageAfterSuccess(context),
-          );
+        if (cryptoIdentityState?.connected == true &&
+            !viewModel.value.reset &&
+            viewModel.value.recoveryKey == null) {
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (context.mounted &&
+                !viewModel.value.reset &&
+                viewModel.value.recoveryKey == null) {
+              viewModel.goToRoomsPageAfterSuccess(context);
+            }
+          });
         }
 
         final title = cryptoIdentityState == null

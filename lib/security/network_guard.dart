@@ -91,7 +91,7 @@ class NetworkGuard extends http.BaseClient {
 
   static bool _isMediaRead(Uri uri) {
     final path = uri.pathSegments;
-    if (path.length < 5 || path[0] != '_matrix') return false;
+    if (path.length < 5 || path.first != '_matrix') return false;
     if (path[1] == 'client') {
       return path.length >= 6 &&
           path[3] == 'media' &&

@@ -34,13 +34,14 @@ bool _vodozemacInitialized = false;
 bool isIntegrationTest = false;
 
 void main(List<String> args) => runZonedGuarded(() async {
-  // Forward Flutter errors to global error reporter
-  FlutterError.onError = (details) => Zone.current.handleUncaughtError(
-    details.exception,
-    details.stack ?? StackTrace.current,
-  );
-
   isIntegrationTest = args.singleOrNull == 'integration_test';
+  // Preserve the test binding's error handler during integration tests.
+  if (!isIntegrationTest) {
+    FlutterError.onError = (details) => Zone.current.handleUncaughtError(
+      details.exception,
+      details.stack ?? StackTrace.current,
+    );
+  }
   if (PlatformInfos.isAndroid) {
     final port = mainIsolateReceivePort = ReceivePort();
     IsolateNameServer.removePortNameMapping(AppConfig.mainIsolatePortName);

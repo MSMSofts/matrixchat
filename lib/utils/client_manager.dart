@@ -3,9 +3,12 @@
 //
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+import 'dart:convert';
+
 import 'package:fluffychat/config/app_config.dart';
 import 'package:fluffychat/config/setting_keys.dart';
 import 'package:fluffychat/l10n/l10n.dart';
+import 'package:fluffychat/security/media_vault.dart';
 import 'package:fluffychat/security/security_policy.dart';
 import 'package:fluffychat/utils/custom_http_client.dart';
 import 'package:fluffychat/utils/custom_image_resizer.dart';
@@ -19,6 +22,7 @@ import 'package:flutter_vodozemac/flutter_vodozemac.dart' as vod;
 import 'package:matrix/encryption/utils/key_verification.dart';
 import 'package:matrix/matrix.dart';
 import 'package:matrixchat_private_matrix/matrixchat_private_matrix.dart';
+import 'package:matrixchat_private_matrix/sqlcipher_store.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'matrix_sdk_extensions/flutter_matrix_dart_sdk_database/builder.dart';
@@ -134,6 +138,30 @@ abstract class ClientManager {
           : null,
       logLevel: Level.error,
       database: await flutterMatrixSdkDatabaseBuilder(clientName),
+      roomStoreFactory: (client, roomId) async {
+        final database = client.database;
+        if (database is! VaultMatrixDatabase ||
+            client.userID == null ||
+            client.deviceID == null ||
+            client.baseUri == null ||
+            !client.isLogged()) {
+          throw StateError('Private room storage unavailable');
+        }
+        final account = jsonEncode([
+          client.clientName,
+          client.userID,
+          client.deviceID,
+          client.baseUri.toString(),
+        ]);
+        final local = await PrivateSqlCipherStore.initialize(
+          database.vault.database,
+        );
+        return PrivateRoomModeStore(
+          store: local,
+          accountId: account,
+          roomId: roomId,
+        );
+      },
       supportedLoginTypes: {
         AuthenticationTypes.password,
         AuthenticationTypes.sso,
@@ -161,7 +189,7 @@ abstract class ClientManager {
 
     await flutterLocalNotificationsPlugin.initialize(
       settings: InitializationSettings(
-        android: const AndroidInitializationSettings('notifications_icon'),
+        android: const AndroidInitializationSettings('matrixchat_notification'),
         iOS: const DarwinInitializationSettings(),
         linux: LinuxInitializationSettings(
           defaultActionName: FluffyChatNotificationActions.open.name,

@@ -38,11 +38,19 @@ configurations.all {
 val matrixchatCandidate = System.getenv("MATRIXCHAT_CANDIDATE_BUILD") == "true"
 val matrixchatSignedPreview = System.getenv("MATRIXCHAT_SIGNED_PREVIEW") == "true"
 val matrixchatPrivateLab = System.getenv("MATRIXCHAT_PRIVATE_LAB_BUILD") == "true"
-require(!matrixchatPrivateLab || matrixchatCandidate) { "Private Lab requires isolated candidate signing" }
+val matrixchatPrivateMixed = System.getenv("MATRIXCHAT_PRIVATE_MIXED_BUILD") == "true"
+val matrixchatArm64Only = System.getenv("MATRIXCHAT_ARM64_ONLY") == "true"
+require(!matrixchatArm64Only || matrixchatCandidate || matrixchatSignedPreview) { "ARM64 preview flag requires isolated signing" }
+require(!matrixchatPrivateMixed || matrixchatPrivateLab) { "Mixed mode requires the Private Lab flag" }
+require(!matrixchatPrivateLab || matrixchatCandidate || (matrixchatPrivateMixed && matrixchatSignedPreview)) { "Private Lab requires isolated signing" }
 val privateLabDefine = (project.findProperty("dart-defines") as? String).orEmpty().split(",").filter { it.isNotEmpty() }.any {
     String(Base64.getDecoder().decode(it), Charsets.UTF_8) == "MATRIXCHAT_PRIVATE_LAB=true"
 }
 require(privateLabDefine == matrixchatPrivateLab) { "Private Lab Dart flag and Android identity must match" }
+val privateMixedDefine = (project.findProperty("dart-defines") as? String).orEmpty().split(",").filter { it.isNotEmpty() }.any {
+    String(Base64.getDecoder().decode(it), Charsets.UTF_8) == "MATRIXCHAT_PRIVATE_MIXED=true"
+}
+require(privateMixedDefine == matrixchatPrivateMixed) { "Mixed Dart flag and Android identity must match" }
 require(!matrixchatCandidate || !matrixchatSignedPreview) { "Select one MatrixChat build identity" }
 
 android {
@@ -92,18 +100,49 @@ android {
 
     defaultConfig {
         applicationId = when {
+            matrixchatPrivateMixed && matrixchatSignedPreview -> "com.msmsofts.matrixchat.mixed.preview"
+            matrixchatPrivateMixed -> "com.msmsofts.matrixchat.mixed.lab"
             matrixchatPrivateLab -> "com.msmsofts.matrixchat.private.lab"
             matrixchatSignedPreview -> "com.msmsofts.matrixchat.preview"
             matrixchatCandidate -> "com.msmsofts.matrixchat.candidate"
             else -> "chat.fluffy.fluffychat"
         }
-        manifestPlaceholders["matrixchatAppLabel"] = if (matrixchatPrivateLab) "MatrixChat Private Lab" else "MatrixChat"
+        manifestPlaceholders["matrixchatAppLabel"] = when {
+            matrixchatPrivateMixed -> "MatrixChat Mixed Preview"
+            matrixchatPrivateLab -> "MatrixChat Private Lab"
+            else -> "MatrixChat"
+        }
+        manifestPlaceholders["matrixchatFcmEnabled"] = file("google-services.json").exists().toString()
         minSdk = flutter.minSdkVersion
         targetSdk = flutter.targetSdkVersion
         versionCode = flutter.versionCode
         versionName = flutter.versionName
         ndk { // Workaround for https://github.com/flutter/flutter/issues/162153#issuecomment-2612443642
-            abiFilters += listOf("armeabi-v7a", "arm64-v8a", "x86_64", "x86")
+            if (matrixchatArm64Only) {
+                abiFilters.clear()
+                abiFilters += listOf("arm64-v8a")
+            } else if (matrixchatCandidate || matrixchatSignedPreview) {
+                // Flutter release AOT does not support 32-bit x86. Never ship
+                // an ABI with native plugins but no Flutter runtime.
+                abiFilters.clear()
+                abiFilters += listOf("armeabi-v7a", "arm64-v8a", "x86_64")
+            } else {
+                abiFilters += listOf("armeabi-v7a", "arm64-v8a", "x86_64", "x86")
+            }
+        }
+    }
+
+    // Some transitive AARs contain additional native architectures.
+    // Keep the packaged libraries consistent with the preview target.
+    if (matrixchatCandidate || matrixchatSignedPreview) {
+        packaging {
+            jniLibs {
+                excludes += "**/x86/*.so"
+                if (matrixchatArm64Only) {
+                    excludes += "**/armeabi-v7a/*.so"
+                    excludes += "**/x86_64/*.so"
+                }
+            }
         }
     }
 

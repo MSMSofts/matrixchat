@@ -1,0 +1,133 @@
+# SPDX-FileCopyrightText: 2026 MatrixChat contributors
+# SPDX-License-Identifier: AGPL-3.0-or-later
+name: MatrixChat RC3 Signed FCM Preview
+on:
+  push:
+    branches: [feature/rc3-room-push-integration]
+    paths:
+      - '.github/workflows/matrixchat-rc3-signed-fcm.yaml'
+      - 'lib/**'
+      - 'packages/matrixchat_private*/**'
+      - 'android/**'
+      - 'scripts/add-firebase-messaging.sh'
+      - 'scripts/validate_firebase_config.py'
+      - 'scripts/verify_rc3_apk_variants.py'
+      - 'scripts/retry_ci_build.sh'
+      - 'pubspec.yaml'
+      - 'pubspec.lock'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: rc3-signed-fcm
+  cancel-in-progress: false
+jobs:
+  signed-fcm:
+    if: github.repository == 'MSMSofts/matrixchat' && github.ref == 'refs/heads/feature/rc3-room-push-integration' && vars.MATRIXCHAT_ENABLE_RC3_SIGNED_FCM == 'true'
+    environment: matrixchat-signing-preview
+    runs-on: ubuntu-26.04
+    timeout-minutes: 120
+    env:
+      MATRIXCHAT_SIGNED_PREVIEW: 'true'
+      MATRIXCHAT_PRIVATE_LAB_BUILD: 'true'
+      MATRIXCHAT_PRIVATE_MIXED_BUILD: 'true'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2
+        with:
+          flutter-version-file: .fvmrc
+      - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca
+      - uses: ./.github/actions/free_up_space
+      - run: flutter pub get --enforce-lockfile
+      - run: dart format --output=none --set-exit-if-changed lib/ test/
+      - run: flutter analyze
+      - run: flutter test test/utils/service_endpoint_policy_test.dart test/utils/security_policy_test.dart test/utils/media_vault_test.dart test/utils/draft_vault_test.dart
+      - name: Validate configured Firebase app and resolve optional dependency
+        env:
+          FCM_CONFIG_B64: ${{ secrets.MATRIXCHAT_RC3_GOOGLE_SERVICES_JSON_B64 }}
+          PUSH_GATEWAY: ${{ vars.MATRIXCHAT_RC3_PUSH_GATEWAY }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          umask 077
+          : "${FCM_CONFIG_B64:?Missing Android Firebase config}"
+          python3 -c 'import sys, urllib.parse as u; p=u.urlsplit(sys.argv[1]); assert p.scheme=="https" and p.hostname and not p.username and not p.password and not p.query and not p.fragment and p.path=="/_matrix/push/v1/notify" and p.hostname not in {"push.fluffychat.im","matrix.gateway.unifiedpush.org"}' "$PUSH_GATEWAY"
+          printf '%s' "$FCM_CONFIG_B64" | base64 --decode > android/app/google-services.json
+          unset FCM_CONFIG_B64
+          bash scripts/add-firebase-messaging.sh
+          flutter pub get --enforce-lockfile
+          flutter analyze
+          mkdir -p dist
+          cp pubspec.lock dist/FCM-pubspec.lock
+          sha256sum pubspec.lock > "$RUNNER_TEMP/rc3-lock.sha256"
+      - name: Build owner-signed universal and ARM64 previews
+        env:
+          KEYSTORE_B64: ${{ secrets.MATRIXCHAT_PREVIEW_KEYSTORE_B64 }}
+          MATRIXCHAT_PREVIEW_STORE_PASSWORD: ${{ secrets.MATRIXCHAT_PREVIEW_STORE_PASSWORD }}
+          MATRIXCHAT_PREVIEW_KEY_ALIAS: ${{ secrets.MATRIXCHAT_PREVIEW_KEY_ALIAS }}
+          MATRIXCHAT_PREVIEW_KEY_PASSWORD: ${{ secrets.MATRIXCHAT_PREVIEW_KEY_PASSWORD }}
+          EXPECTED_CERT_SHA256: ${{ vars.MATRIXCHAT_PREVIEW_CERT_SHA256 }}
+          PUSH_GATEWAY: ${{ vars.MATRIXCHAT_RC3_PUSH_GATEWAY }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          umask 077
+          : "${KEYSTORE_B64:?Missing protected signing keystore}"
+          : "${MATRIXCHAT_PREVIEW_STORE_PASSWORD:?Missing store password}"
+          : "${MATRIXCHAT_PREVIEW_KEY_ALIAS:?Missing key alias}"
+          : "${MATRIXCHAT_PREVIEW_KEY_PASSWORD:?Missing key password}"
+          expected=$(printf '%s' "$EXPECTED_CERT_SHA256" | tr -d ':' | tr '[:upper:]' '[:lower:]')
+          [[ "$expected" =~ ^[0-9a-f]{64}$ ]]
+          key=$(mktemp "$RUNNER_TEMP/matrixchat-rc3.XXXXXX")
+          trap 'rm -f "$key" android/app/google-services.json' EXIT
+          printf '%s' "$KEYSTORE_B64" | base64 --decode > "$key"
+          unset KEYSTORE_B64
+          export MATRIXCHAT_PREVIEW_KEYSTORE="$key"
+          build_number="$((3581 + GITHUB_RUN_NUMBER))"
+          args=(
+            --release
+            --dart-define=MATRIXCHAT_PRIVATE_LAB=true
+            --dart-define=MATRIXCHAT_PRIVATE_MIXED=true
+            --dart-define=MATRIXCHAT_PUSH_APP_ID=com.msmsofts.matrixchat.mixed.preview
+            --dart-define="MATRIXCHAT_PUSH_GATEWAY=$PUSH_GATEWAY"
+            --build-number="$build_number"
+          )
+          apk=dist/matrixchat-rc3-signed-fcm.apk
+          arm64=dist/matrixchat-rc3-signed-fcm-arm64.apk
+          bash scripts/retry_ci_build.sh gradle flutter build apk --target-platform android-arm,android-arm64,android-x64 "${args[@]}"
+          cp build/app/outputs/flutter-apk/app-release.apk "$apk"
+          # Build a standalone APK, not a Play Store split-install package.
+          MATRIXCHAT_ARM64_ONLY=true bash scripts/retry_ci_build.sh gradle flutter build apk --target-platform android-arm64 "${args[@]}"
+          cp build/app/outputs/flutter-apk/app-release.apk "$arm64"
+          sha256sum -c "$RUNNER_TEMP/rc3-lock.sha256"
+          apksigner=$(find "${ANDROID_HOME}/build-tools" -type f -name apksigner | sort -V | tail -1)
+          aapt=$(find "${ANDROID_HOME}/build-tools" -type f -name aapt | sort -V | tail -1)
+          test -x "$apksigner"
+          test -x "$aapt"
+          for file in "$apk" "$arm64"; do
+            "$apksigner" verify --verbose --print-certs "$file" > "$RUNNER_TEMP/rc3-cert.txt"
+            actual=$(sed -nE 's/^(Signer #[0-9]+|V[0-9]+ Signer):? certificate SHA-256 digest: //p' "$RUNNER_TEMP/rc3-cert.txt" | tr -d ':' | tr '[:upper:]' '[:lower:]' | sort -u)
+            test "$actual" = "$expected"
+            "$aapt" dump badging "$file" | grep -F "package: name='com.msmsofts.matrixchat.mixed.preview' versionCode='$build_number'"
+          done
+          python3 scripts/verify_rc3_apk_variants.py "$apk" "$arm64" > dist/APK-VARIANTS.json
+          printf '%s\n' "$actual" > dist/SIGNER_SHA256
+          git rev-parse HEAD > dist/SOURCE.txt
+          cp LICENSE dist/LICENSE
+          printf '%s\n' 'Experimental preview. FCM configured at build time; actual notification delivery and physical-device migration not verified.' > dist/WARNING.txt
+          (cd dist && sha256sum *.apk FCM-pubspec.lock SIGNER_SHA256 SOURCE.txt LICENSE WARNING.txt APK-VARIANTS.json > SHA256SUMS)
+      - name: Enable KVM group permissions
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Install and launch signed preview
+        run: bash scripts/smoke_private_lab_android.sh dist/matrixchat-rc3-signed-fcm.apk com.msmsofts.matrixchat.mixed.preview
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: matrixchat-rc3-signed-fcm-${{ github.sha }}
+          path: dist/
+          if-no-files-found: error
+          retention-days: 14

@@ -3,6 +3,8 @@
 //
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+import 'package:fluffychat/pages/chat_list/chat_list.dart';
+import 'package:fluffychat/pages/login/login.dart';
 import 'package:fluffychat/pages/sign_in/view_model/model/public_homeserver_data.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -17,7 +19,26 @@ extension AuthFlows on FluffyChatTester {
   Future<void> initCryptoIdentity({String username = user1Name}) async {
     final passphrase = userPassphrases[username];
     if (passphrase != null) {
-      await waitFor('Restore Crypto Identity');
+      try {
+        await waitFor('Restore Crypto Identity');
+      } catch (_) {
+        // Report only fixed screen markers; never log field values or keys.
+        for (final marker in [
+          'Sign in',
+          'Set Up Crypto Identity',
+          'Reset Crypto Identity',
+          'You are ready to start!',
+          'Unlock',
+          'Open file',
+          'Loading, please wait...',
+        ]) {
+          debugPrint('Restore screen marker $marker: '
+              '${find.text(marker).evaluate().isNotEmpty}');
+        }
+        debugPrint('Login page visible: ${find.byType(Login).evaluate().isNotEmpty}');
+        debugPrint('Chat list visible: ${find.byType(ChatList).evaluate().isNotEmpty}');
+        rethrow;
+      }
       await enterText(TextField, passphrase);
       await tapOn('Unlock');
     } else {

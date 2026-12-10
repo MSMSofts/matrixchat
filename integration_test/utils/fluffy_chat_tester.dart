@@ -71,9 +71,21 @@ extension type FluffyChatTester(WidgetTester tester) {
   }) async {
     final finder = await _ensureVisible(object, index: index);
 
+    // A built widget may still be covered by a route transition or keyboard.
+    // Do not report a successful tap until its selected target is hittable.
+    final deadline = DateTime.now().add(const Duration(seconds: 30));
+    await tester.ensureVisible(finder);
+    while (finder.hitTestable().evaluate().isEmpty) {
+      if (DateTime.now().isAfter(deadline)) {
+        throw Exception('Target "$object" exists but cannot receive a tap');
+      }
+      await tester.pump(const Duration(milliseconds: 200));
+    }
     _print('👆 Tapping on "$object"');
-    await tester.tap(finder);
-    if (pumpAndSettle) await tester.pumpAndSettle().timeout(const Duration(seconds: 35));
+    await tester.tap(finder.hitTestable());
+    if (pumpAndSettle) {
+      await tester.pumpAndSettle().timeout(const Duration(seconds: 35));
+    }
   }
 
   Future<void> goBack() => tapOn(find.byTooltip('Back'));
@@ -89,7 +101,9 @@ extension type FluffyChatTester(WidgetTester tester) {
     _print('⌨️ Enter text into "$object"');
     await tester.enterText(finder, text);
     FocusManager.instance.primaryFocus?.unfocus();
-    if (pumpAndSettle) await tester.pumpAndSettle().timeout(const Duration(seconds: 35));
+    if (pumpAndSettle) {
+      await tester.pumpAndSettle().timeout(const Duration(seconds: 35));
+    }
   }
 
   Future<void> scrollUntilVisible(

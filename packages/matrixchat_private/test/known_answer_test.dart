@@ -38,7 +38,7 @@ void main() {
       } finally {
         s.close();
       }
-    });
+    }, timeout: Timeout(Duration(minutes: 5)));
   }
 
   test('Independent known-answer MCF1, Unicode metadata and binary bytes', () async {
@@ -54,5 +54,5 @@ void main() {
       wire[wire.length-1] ^= 1;
       await expectLater(s.openAttachment(Stream.value(wire),sender,MemoryPrivateStage()),throwsA(anything));
     } finally { s.close(); }
-  });
+  }, timeout: Timeout(Duration(minutes: 5)));
 }

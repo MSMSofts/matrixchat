@@ -1,5 +1,6 @@
 // SPDX-FileCopyrightText: 2026 MatrixChat contributors
 // SPDX-License-Identifier: AGPL-3.0-or-later
+import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
 
@@ -7,7 +8,10 @@ import 'package:http/http.dart' as http;
 import 'package:matrix/matrix.dart';
 import 'package:matrixchat_private/matrixchat_private.dart';
 
+import 'room_mode.dart';
+
 export 'package:matrixchat_private/matrixchat_private.dart';
+export 'room_mode.dart';
 
 /// Public device keys are pinned locally after interactive Matrix
 /// verification. Never construct a pin from an unverified remote event.
@@ -162,7 +166,7 @@ final class MatrixPrivateTransport implements PrivateMatrixMediaTransport {
     if (client is! PrivateLabClient || !privateLabEnabled) {
       throw StateError('Private Lab transport not enabled');
     }
-    final uri = await client._uploadPrivateOuter(outer.data);
+    final uri = await client._uploadPrivateOuter(room.id, outer.data);
     return PrivateMediaReference(mxc: uri, matrixKey: outer.k,
       matrixIv: outer.iv, matrixSha256: outer.sha256);
   }
@@ -268,6 +272,18 @@ final class MatrixPrivateTransport implements PrivateMatrixMediaTransport {
 /// calls from sharing/forwarding paths that do not open the Private page.
 /// Normal production builds delegate unchanged to the original SDK methods.
 const privateLabEnabled = bool.fromEnvironment('MATRIXCHAT_PRIVATE_LAB');
+const privateMixedEnabled = privateLabEnabled &&
+    bool.fromEnvironment('MATRIXCHAT_PRIVATE_MIXED');
+
+typedef PrivateRoomStoreFactory = Future<PrivateRoomModeStore> Function(
+    Client client, String roomId);
+
+final class _OrdinaryLease {
+  _OrdinaryLease(this.roomId);
+  final String roomId;
+  bool active = true;
+}
+
 
 final class PrivateLabClient extends Client {
   PrivateLabClient(
@@ -285,14 +301,149 @@ final class PrivateLabClient extends Client {
     super.shareKeysWith,
     super.onSoftLogout,
     super.sendTimelineEventTimeout,
+    this.roomStoreFactory,
   });
+
+  final PrivateRoomStoreFactory? roomStoreFactory;
+  final _mediaZoneKey = Object();
+  final _ordinaryInFlight = <String, int>{};
+  final _activating = <String>{};
+
+  Future<PrivateRoomMode> roomMode(String roomId) async {
+    if (!privateLabEnabled) return PrivateRoomMode.ordinary;
+    if (!privateMixedEnabled) return PrivateRoomMode.private;
+    if (_activating.contains(roomId)) return PrivateRoomMode.blocked;
+    try {
+      final factory = roomStoreFactory;
+      if (factory == null) return PrivateRoomMode.blocked;
+      final store = await factory(this, roomId);
+      return await store.resolve();
+    } catch (_) {
+      return PrivateRoomMode.blocked;
+    }
+  }
+
+  /// Preflight only: do not persist a room marker before membership and
+  /// locally verified device identities are known to be eligible.
+  Future<void> checkPrivateEnrollment(Room room) async {
+    if (!privateMixedEnabled || room.client != this || userID == null ||
+        deviceID == null || !isLogged() ||
+        room.encryptionAlgorithm != 'm.megolm.v1.aes-sha2' ||
+        room.membership != Membership.join) {
+      throw StateError('Private requires a joined encrypted direct room');
+    }
+    final participants = await room.requestParticipants(
+      const [Membership.join, Membership.invite, Membership.knock],
+      true, true, true,
+    );
+    final users = participants.map((p) => p.id).toSet();
+    if (participants.length != 2 || users.length != 2 ||
+        !users.contains(userID) ||
+        participants.any((p) => p.membership != Membership.join)) {
+      throw StateError('Private requires exactly two joined users');
+    }
+    await userDeviceKeysLoading;
+    await room.getUserDeviceKeys();
+    PrivateDevicePin pin(String id) {
+      final keys = userDeviceKeys[id];
+      if (keys == null || keys.outdated || keys.deviceKeys.length != 1) {
+        throw StateError('Private requires one verified device per user');
+      }
+      final device = keys.deviceKeys.values.single;
+      final deviceId = device.deviceId;
+      final curve = device.curve25519Key;
+      final ed = device.ed25519Key;
+      if (!device.verified || device.blocked || !device.isValid ||
+          deviceId == null || curve == null || ed == null) {
+        throw StateError('Verify Matrix devices before enabling Private');
+      }
+      return PrivateDevicePin(id, deviceId, curve, ed);
+    }
+    final local = pin(userID!);
+    final peer = pin(users.singleWhere((id) => id != userID));
+    await MatrixPrivateTransport(room: room, local: local, peer: peer)
+        .currentEvidence();
+  }
+
+  Future<void> activatePrivateRoom(String roomId) async {
+    if (!privateMixedEnabled || roomStoreFactory == null ||
+        _activating.contains(roomId) ||
+        (_ordinaryInFlight[roomId] ?? 0) != 0) {
+      throw StateError('Private activation unavailable; retry after pending sends');
+    }
+    _activating.add(roomId);
+    try {
+      final store = await roomStoreFactory!(this, roomId);
+      if (await store.resolve() == PrivateRoomMode.blocked) {
+        throw StateError('Private room storage unavailable');
+      }
+      await store.markPrivate();
+    } finally {
+      _activating.remove(roomId);
+    }
+  }
+
+  /// Reserve an ordinary room for the lifetime of a call or other operation.
+  /// The idempotent release prevents activation while ordinary work is live.
+  Future<void Function()> reserveOrdinaryRoom(String roomId) async {
+    if (!privateLabEnabled) return () {};
+    if (!privateMixedEnabled || _activating.contains(roomId)) {
+      throw StateError('Ordinary action denied by Private policy');
+    }
+    _ordinaryInFlight.update(roomId, (n) => n + 1, ifAbsent: () => 1);
+    var released = false;
+    void release() {
+      if (released) return;
+      released = true;
+      final remaining = _ordinaryInFlight[roomId]! - 1;
+      if (remaining == 0) {
+        _ordinaryInFlight.remove(roomId);
+      } else {
+        _ordinaryInFlight[roomId] = remaining;
+      }
+    }
+    try {
+      if (await roomMode(roomId) != PrivateRoomMode.ordinary) {
+        throw StateError('Ordinary action denied for protected room');
+      }
+      return release;
+    } catch (_) {
+      release();
+      rethrow;
+    }
+  }
+
+  Future<T> _ordinary<T>(String roomId, Future<T> Function() action) async {
+    final release = await reserveOrdinaryRoom(roomId);
+    try {
+      return await action();
+    } finally {
+      release();
+    }
+  }
+
+  Future<T> ordinaryRoomAction<T>(String roomId, Future<T> Function() action) =>
+      _ordinary(roomId, action);
+
+  Future<T> ordinaryMedia<T>(String roomId, Future<T> Function() action) {
+    return _ordinary(roomId, () async {
+      final lease = _OrdinaryLease(roomId);
+      try {
+        return await runZoned(action, zoneValues: {_mediaZoneKey: lease});
+      } finally {
+        lease.active = false;
+      }
+    });
+  }
 
   @override
   Future<String> sendMessage(
     String roomId, String eventType, String txnId, Map<String,Object?> body,
   ) async {
-    if (privateLabEnabled) throw StateError('Ordinary room sends disabled in Private Lab');
-    return super.sendMessage(roomId,eventType,txnId,body);
+    if (privateLabEnabled && !privateMixedEnabled) {
+      throw StateError('Ordinary room sends disabled in Private Lab');
+    }
+    return _ordinary(roomId, () => super.sendMessage(roomId,eventType,txnId,body));
   }
 
   @override
@@ -301,8 +452,18 @@ final class PrivateLabClient extends Client {
     String? filename,
     String? contentType,
   }) async {
-    if (privateLabEnabled) throw StateError('Ordinary media uploads disabled in Private Lab');
-    return super.uploadContent(file,filename:filename,contentType:contentType);
+    if (!privateLabEnabled) {
+      return super.uploadContent(file,filename:filename,contentType:contentType);
+    }
+    if (!privateMixedEnabled) {
+      throw StateError('Ordinary media uploads disabled in Private Lab');
+    }
+    final lease = Zone.current[_mediaZoneKey];
+    if (lease is! _OrdinaryLease || !lease.active) {
+      throw StateError('Unscoped ordinary media upload denied');
+    }
+    return _ordinary(lease.roomId,
+        () => super.uploadContent(file,filename:filename,contentType:contentType));
   }
 
   static const _privateLabToDeviceTypes = {
@@ -321,27 +482,26 @@ final class PrivateLabClient extends Client {
       final safeEncryptionState = eventType == 'm.room.encryption' &&
           stateKey.isEmpty && body.length == 1 &&
           body['algorithm'] == 'm.megolm.v1.aes-sha2';
-      if (!safeEncryptionState) throw StateError('Room state changes disabled in Private Lab');
+      if (!safeEncryptionState) {
+        return _ordinary(roomId, () => super.setRoomStateWithKey(roomId, eventType, stateKey, body));
+      }
     }
     return super.setRoomStateWithKey(roomId, eventType, stateKey, body);
   }
 
   @override
   Future<void> setTyping(String userId, String roomId, bool typing, {int? timeout}) async {
-    if (privateLabEnabled) throw StateError('Typing indicators disabled in Private Lab');
-    return super.setTyping(userId, roomId, typing, timeout: timeout);
+    return _ordinary(roomId, () => super.setTyping(userId, roomId, typing, timeout: timeout));
   }
 
   @override
   Future<void> postReceipt(String roomId, ReceiptType receiptType, String eventId, {String? threadId}) async {
-    if (privateLabEnabled) throw StateError('Read receipts disabled in Private Lab');
-    return super.postReceipt(roomId, receiptType, eventId, threadId: threadId);
+    return _ordinary(roomId, () => super.postReceipt(roomId, receiptType, eventId, threadId: threadId));
   }
 
   @override
   Future<void> setReadMarker(String roomId, {String? mFullyRead, String? mRead, String? mReadPrivate}) async {
-    if (privateLabEnabled) throw StateError('Read markers disabled in Private Lab');
-    return super.setReadMarker(roomId, mFullyRead: mFullyRead, mRead: mRead, mReadPrivate: mReadPrivate);
+    return _ordinary(roomId, () => super.setReadMarker(roomId, mFullyRead: mFullyRead, mRead: mRead, mReadPrivate: mReadPrivate));
   }
 
   @override
@@ -352,8 +512,7 @@ final class PrivateLabClient extends Client {
 
   @override
   Future<String?> redactEvent(String roomId, String eventId, String txnId, {String? reason}) async {
-    if (privateLabEnabled) throw StateError('Redactions disabled in Private Lab');
-    return super.redactEvent(roomId, eventId, txnId, reason: reason);
+    return _ordinary(roomId, () => super.redactEvent(roomId, eventId, txnId, reason: reason));
   }
 
   @override
@@ -371,7 +530,8 @@ final class PrivateLabClient extends Client {
   Future<String> _sendPrivateOuter(
     String roomId, Map<String,Object?> body,
   ) async {
-    if (!privateLabEnabled || body['algorithm'] != 'm.megolm.v1.aes-sha2' ||
+    if (!privateLabEnabled ||
+        (privateMixedEnabled && await roomMode(roomId) != PrivateRoomMode.private) || body['algorithm'] != 'm.megolm.v1.aes-sha2' ||
         body['ciphertext'] is! String || body['session_id'] is! String ||
         body.keys.any((k)=>!['algorithm','ciphertext','session_id','device_id','sender_key'].contains(k))) {
       throw StateError('Private outer send denied');
@@ -379,10 +539,34 @@ final class PrivateLabClient extends Client {
     return super.sendMessage(roomId,EventTypes.Encrypted,generateUniqueTransactionId(),body);
   }
 
-  Future<Uri> _uploadPrivateOuter(Uint8List data) async {
-    if (!privateLabEnabled || data.length > PrivateGateway.maxMediaBytes) {
+  Future<Uri> _uploadPrivateOuter(String roomId, Uint8List data) async {
+    if (!privateLabEnabled ||
+        (privateMixedEnabled && await roomMode(roomId) != PrivateRoomMode.private) || data.length > PrivateGateway.maxMediaBytes) {
       throw StateError('Private outer upload denied');
     }
     return super.uploadContent(data,filename:'private.bin',contentType:'application/octet-stream');
   }
+}
+
+/// Only explicit ordinary room operations may reach the generic media API.
+Future<T> ordinaryRoomMedia<T>(Room room, Future<T> Function() action) {
+  final client = room.client;
+  if (client is PrivateLabClient) return client.ordinaryMedia(room.id, action);
+  if (privateLabEnabled) throw StateError('Private media policy unavailable');
+  return action();
+}
+
+Future<T> ordinaryRoomAction<T>(Room room, Future<T> Function() action) {
+  final client = room.client;
+  if (client is PrivateLabClient) return client.ordinaryRoomAction(room.id, action);
+  if (privateLabEnabled) throw StateError('Private room policy unavailable');
+  return action();
+}
+
+/// Fail closed for a protected room or unavailable local storage.
+Future<bool> permitsOrdinaryRoom(Room room) async {
+  if (!privateLabEnabled) return true;
+  final client = room.client;
+  return client is PrivateLabClient &&
+      await client.roomMode(room.id) == PrivateRoomMode.ordinary;
 }
