@@ -78,7 +78,9 @@ jobs:
         working-directory: packages/matrixchat_private
         run: |
           dart analyze
-          dart test --reporter expanded
+          # Keep memory-hard vector suites from competing in separate test isolates.
+          # Explicit concurrent unlock coverage remains in the core test suite.
+          dart test --concurrency=1 --reporter expanded
       - name: Record dependency resolution
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:

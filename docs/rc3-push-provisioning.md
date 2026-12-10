@@ -92,3 +92,15 @@ The credential-free mixed lab workflow also builds both APK variants and checks
 certificate equality, package identity, version code and native ABI coverage.
 Its debug signing and package differ from the protected preview; it is not an
 upgrade path for real user data. The lab artifact does not include Firebase.
+
+## Argon2 test stability checkpoint
+
+On 2026-12-10 a parallel PR run hit two default 30-second known-answer
+timeouts followed by a Dart VM crash in an Argon2 worker isolate. The same
+source passed the branch workflow and a subsequent PR rerun. Root cause is
+not proven. Core CI now schedules test files serially, gives known-answer
+vectors the same bounded five-minute limit as the existing password profile
+test, and exercises two concurrent password unlocks explicitly. Neither KDF
+parameters nor authentication assertions have changed. A repeated timeout,
+crash or assertion failure remains a failed check. Physical-device stress
+and independent review remain mandatory; this is not a production fix claim.

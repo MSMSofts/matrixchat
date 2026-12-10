@@ -98,6 +98,25 @@ void main() {
     final records = await a.sealAttachment(Stream.value([1, 2]), alice, PrivateFileInfo('x', 'application/octet-stream')).toList();
     await expectLater(b.openAttachment(Stream.fromIterable(records), alice, MemoryPrivateStage(maxBytes: 1)), throwsStateError);
   });
+  test('concurrent password unlocks keep distinct credentials isolated', () async {
+    final d = descriptor(mode: PrivateMode.password);
+    final passwordA = Uint8List.fromList(utf8.encode('first independent test password'));
+    final passwordB = Uint8List.fromList(utf8.encode('second independent test password'));
+    final sessions = await Future.wait<PrivateSession>([
+      PrivateSession.unlock(d, password: passwordA),
+      PrivateSession.unlock(d, password: passwordB),
+    ], cleanUp: (session) => session.close());
+    try {
+      final wireA = await sessions[0].sealText('first', alice);
+      final wireB = await sessions[1].sealText('second', alice);
+      expect((await sessions[0].openText(wireA, alice)).text, 'first');
+      expect((await sessions[1].openText(wireB, alice)).text, 'second');
+      await expectLater(sessions[0].openText(wireB, alice), throwsA(anything));
+      await expectLater(sessions[1].openText(wireA, alice), throwsA(anything));
+    } finally {
+      for (final session in sessions) { session.close(); }
+    }
+  }, timeout: Timeout(Duration(minutes: 5)));
   test('password and combined profiles agree locally and do not downgrade', () async {
     final password = Uint8List.fromList(utf8.encode('a long independent test passphrase'));
     for (final mode in [PrivateMode.password, PrivateMode.keyAndPassword]) {
