@@ -373,7 +373,9 @@ class MatrixState extends State<Matrix> {
           windows: ClientManager.windowsNotificationSettings,
           macOS: const DarwinInitializationSettings(),
           iOS: const DarwinInitializationSettings(),
-          android: const AndroidInitializationSettings('matrixchat_notification'),
+          android: const AndroidInitializationSettings(
+            'matrixchat_notification',
+          ),
         ),
         onDidReceiveNotificationResponse: (response) => notificationTap(
           response,
