@@ -1,7 +1,7 @@
 name: MatrixChat Security Checks
 on:
   push:
-    branches: [security-hardening]
+    branches: [security-hardening, release-2.11.6-rc.4]
   pull_request:
     branches: [main]
   workflow_dispatch:
