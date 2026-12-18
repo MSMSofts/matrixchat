@@ -426,6 +426,8 @@ class BackgroundPush {
     });
   }
 
+  // Referenced when the optional Firebase integration is enabled at build time.
+  // ignore: unused_element
   void _onNewFirebaseToken(String token) {
     if (token.isEmpty) return;
     unawaited(_registerRefreshedFirebaseToken(token));
