@@ -125,11 +125,15 @@ class BackgroundPush {
         onDidReceiveBackgroundNotificationResponse: notificationTapBackground,
       );
       Logs().v('Flutter Local Notifications initialized');
-      //<GOOGLE_SERVICES>firebase.setListeners(
-      //<GOOGLE_SERVICES>  onMessage: (message) => _onRemotePayload(message),
-      //<GOOGLE_SERVICES>  onNewToken: _onNewFirebaseToken,
-      //<GOOGLE_SERVICES>);
-      //<GOOGLE_SERVICES>firebaseEnabled = true;
+      try {
+        //<GOOGLE_SERVICES>firebase.setListeners(
+        //<GOOGLE_SERVICES>  onMessage: (message) => _onRemotePayload(message),
+        //<GOOGLE_SERVICES>  onNewToken: _onNewFirebaseToken,
+        //<GOOGLE_SERVICES>);
+        //<GOOGLE_SERVICES>firebaseEnabled = true;
+      } catch (e) {
+        Logs().w('[Push] Firebase listener setup failed (${e.runtimeType}).');
+      }
       if (Platform.isAndroid) {
         await UnifiedPush.initialize(
           onNewEndpoint: _newUpEndpoint,
@@ -572,6 +576,24 @@ class BackgroundPush {
     );
     await AppSettings.unifiedPushGateway.setItem('');
     await AppSettings.unifiedPushRegistered.setItem(false);
+    // The distributor may disappear while the app is running. Restore the
+    // configured FCM transport without waiting for the next app launch.
+    unawaited(_restoreFirebaseAfterUnifiedPush());
+  }
+
+  Future<void> _restoreFirebaseAfterUnifiedPush() async {
+    try {
+      await _initialization;
+      if (!firebaseEnabled ||
+          AppSettings.unifiedPushEndpoint.value.isNotEmpty) {
+        return;
+      }
+      for (final client in clients.where((client) => client.isLogged())) {
+        await setupFirebase(client);
+      }
+    } catch (e) {
+      Logs().w('[Push] Firebase fallback failed (${e.runtimeType}).');
+    }
   }
 
   Future<void> _onUpMessage(PushMessage pushMessage, String i) async {
