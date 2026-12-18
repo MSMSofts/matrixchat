@@ -43,7 +43,9 @@ extension NotificationResponseJson on NotificationResponse {
       actionId: json['actionId'] as String?,
       input: json['input'] as String?,
       payload: json['payload'] as String?,
-      data: (json['data'] as Map?)?.cast<String, dynamic>(),
+      data:
+          (json['data'] as Map?)?.cast<String, dynamic>() ??
+          <String, dynamic>{},
     );
   }
 }
