@@ -11,9 +11,13 @@ abstract final class PushTransportPolicy {
     required bool android,
     required bool hasDistributor,
     required bool hasUnifiedPushEndpoint,
+    required bool unifiedPushRegistered,
     required bool firebaseEnabled,
   }) {
-    if (android && hasDistributor && hasUnifiedPushEndpoint) {
+    if (android &&
+        hasDistributor &&
+        hasUnifiedPushEndpoint &&
+        (unifiedPushRegistered || !firebaseEnabled)) {
       return PushTransport.unifiedPush;
     }
     if (firebaseEnabled) return PushTransport.firebase;

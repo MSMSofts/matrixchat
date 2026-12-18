@@ -11,6 +11,7 @@ void main() {
         android: true,
         hasDistributor: true,
         hasUnifiedPushEndpoint: false,
+        unifiedPushRegistered: false,
         firebaseEnabled: true,
       ),
       PushTransport.firebase,
@@ -23,6 +24,7 @@ void main() {
         android: true,
         hasDistributor: true,
         hasUnifiedPushEndpoint: true,
+        unifiedPushRegistered: true,
         firebaseEnabled: true,
       ),
       PushTransport.unifiedPush,
@@ -35,6 +37,7 @@ void main() {
         android: true,
         hasDistributor: false,
         hasUnifiedPushEndpoint: true,
+        unifiedPushRegistered: true,
         firebaseEnabled: true,
       ),
       PushTransport.firebase,
@@ -44,6 +47,7 @@ void main() {
         android: true,
         hasDistributor: true,
         hasUnifiedPushEndpoint: false,
+        unifiedPushRegistered: false,
         firebaseEnabled: false,
       ),
       PushTransport.chooseDistributor,
@@ -53,9 +57,23 @@ void main() {
         android: true,
         hasDistributor: false,
         hasUnifiedPushEndpoint: false,
+        unifiedPushRegistered: false,
         firebaseEnabled: false,
       ),
       PushTransport.unavailable,
+    );
+  });
+
+  test('failed distributor registration uses available Firebase', () {
+    expect(
+      PushTransportPolicy.select(
+        android: true,
+        hasDistributor: true,
+        hasUnifiedPushEndpoint: true,
+        unifiedPushRegistered: false,
+        firebaseEnabled: true,
+      ),
+      PushTransport.firebase,
     );
   });
 }

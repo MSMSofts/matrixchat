@@ -38,7 +38,7 @@ The optional FCM build resolves `fcm_shared_isolate` 4.0.1. On Android, an
 installed UnifiedPush distributor no longer suppresses FCM when the user has
 not registered a UnifiedPush endpoint. If an endpoint was selected, the app
 retries its Matrix pusher for every logged-in account. If the distributor is
-removed, the local UnifiedPush status is cleared and FCM can be used when
+removed or the selected endpoint could not register, FCM can be used when
 configured. A refreshed FCM token is registered for every logged-in account;
 registration errors do not delete the previous pusher.
 

@@ -298,6 +298,7 @@ class BackgroundPush {
       android: PlatformInfos.isAndroid,
       hasDistributor: hasDistributor,
       hasUnifiedPushEndpoint: AppSettings.unifiedPushEndpoint.value.isNotEmpty,
+      unifiedPushRegistered: AppSettings.unifiedPushRegistered.value,
       firebaseEnabled: firebaseEnabled,
     );
     switch (selected) {
@@ -503,7 +504,6 @@ class BackgroundPush {
   Future<void> _newUpEndpoint(PushEndpoint newPushEndpoint, String i) async {
     final newEndpoint = newPushEndpoint.url;
     upAction = true;
-    await AppSettings.unifiedPushRegistered.setItem(false);
     if (newEndpoint.isEmpty) {
       await _upUnregistered(i);
       return;
@@ -512,6 +512,7 @@ class BackgroundPush {
       Logs().w('[Push] Rejected insecure distributor endpoint.');
       return;
     }
+    await AppSettings.unifiedPushRegistered.setItem(false);
     await AppSettings.unifiedPushEndpoint.setItem(newEndpoint);
     await AppSettings.unifiedPushGateway.setItem('');
     var endpoint = AppSettings.pushNotificationsGatewayUrl.value;
@@ -548,6 +549,7 @@ class BackgroundPush {
     }
     if (!ServiceEndpointPolicy.permitsPushGateway(endpoint)) {
       Logs().w('[Push] Configure an independent Matrix push gateway.');
+      unawaited(_restoreFirebaseAfterUnifiedPush());
       return;
     }
 
@@ -565,6 +567,7 @@ class BackgroundPush {
     await AppSettings.unifiedPushRegistered.setItem(allRegistered);
     if (!allRegistered) {
       Logs().w('[Push] UnifiedPush endpoint exists; registration incomplete.');
+      unawaited(_restoreFirebaseAfterUnifiedPush());
     }
   }
 
@@ -584,8 +587,7 @@ class BackgroundPush {
   Future<void> _restoreFirebaseAfterUnifiedPush() async {
     try {
       await _initialization;
-      if (!firebaseEnabled ||
-          AppSettings.unifiedPushEndpoint.value.isNotEmpty) {
+      if (!firebaseEnabled || AppSettings.unifiedPushRegistered.value) {
         return;
       }
       for (final client in clients.where((client) => client.isLogged())) {
