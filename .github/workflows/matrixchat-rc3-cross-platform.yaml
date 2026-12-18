@@ -46,6 +46,16 @@ jobs:
         with:
           ref: 'c5ed5e59d9bb552403b050a8272ccd563760b035'
           persist-credentials: false
+      - name: Install unzip prerequisite for Flutter SDK
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          if (-not (Get-Command unzip -ErrorAction SilentlyContinue)) {
+            choco install unzip -y --no-progress
+            if ($LASTEXITCODE -ne 0) { throw 'unzip installation failed' }
+          }
+          bash -lc 'command -v unzip && unzip -v | head -n 2'
+          if ($LASTEXITCODE -ne 0) { throw 'unzip unavailable in Git Bash' }
       - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2
         with:
           flutter-version-file: .fvmrc
