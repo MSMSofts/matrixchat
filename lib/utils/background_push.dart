@@ -127,7 +127,7 @@ class BackgroundPush {
       Logs().v('Flutter Local Notifications initialized');
       try {
         //<GOOGLE_SERVICES>firebase.setListeners(
-        //<GOOGLE_SERVICES>  onMessage: (message) => _onRemotePayload(message),
+        //<GOOGLE_SERVICES>  onMessage: _onRemotePayload,
         //<GOOGLE_SERVICES>  onNewToken: _onNewFirebaseToken,
         //<GOOGLE_SERVICES>);
         //<GOOGLE_SERVICES>firebaseEnabled = true;
