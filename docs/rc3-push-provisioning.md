@@ -104,6 +104,10 @@ The repository owner can use GitHub Settings > Secrets and variables > Actions
 and Settings > Environments > matrixchat-signing-preview. The workflow can then
 be launched for the RC3 branch, subject to normal GitHub approval requirements.
 A green build is not evidence that real Firebase notifications were delivered.
+The credential-free FCM compile job uses a deliberately unusable project and
+API key to compile the Android receiver and merged manifest. It uploads no APK
+and cannot test token issuance or delivery. The synthetic configuration is
+deleted at the end of the CI step.
 
 ## Standalone APK options
 

@@ -10,6 +10,7 @@ on:
       - 'packages/matrixchat_private*/**'
       - 'android/**'
       - 'scripts/add-firebase-messaging.sh'
+      - 'scripts/generate_ci_firebase_config.py'
       - 'scripts/validate_firebase_config.py'
       - 'scripts/verify_rc3_apk_variants.py'
       - 'scripts/retry_ci_build.sh'
@@ -22,6 +23,42 @@ concurrency:
   group: rc3-signed-fcm
   cancel-in-progress: false
 jobs:
+  fcm-android-compile-smoke:
+    if: github.repository == 'MSMSofts/matrixchat' && github.ref == 'refs/heads/feature/rc3-room-push-integration'
+    runs-on: ubuntu-26.04
+    timeout-minutes: 75
+    env:
+      MATRIXCHAT_CANDIDATE_BUILD: 'true'
+      MATRIXCHAT_PRIVATE_LAB_BUILD: 'true'
+      MATRIXCHAT_PRIVATE_MIXED_BUILD: 'true'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2
+        with:
+          flutter-version-file: .fvmrc
+      - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca
+      - uses: ./.github/actions/free_up_space
+      - name: Compile optional FCM Android service without real credentials
+        shell: bash
+        run: |
+          set -euo pipefail
+          umask 077
+          trap 'rm -f android/app/google-services.json' EXIT
+          python3 scripts/generate_ci_firebase_config.py
+          bash scripts/add-firebase-messaging.sh
+          flutter analyze
+          flutter build apk --debug --target-platform android-x64 \
+            --dart-define=MATRIXCHAT_PRIVATE_LAB=true \
+            --dart-define=MATRIXCHAT_PRIVATE_MIXED=true \
+            --dart-define=MATRIXCHAT_PUSH_APP_ID=com.msmsofts.matrixchat.mixed.lab \
+            --dart-define=MATRIXCHAT_PUSH_GATEWAY=https://push.example.invalid/_matrix/push/v1/notify
+          aapt=$(find "${ANDROID_HOME}/build-tools" -type f -name aapt | sort -V | tail -1)
+          test -x "$aapt"
+          "$aapt" dump badging build/app/outputs/flutter-apk/app-debug.apk | grep -F "package: name='com.msmsofts.matrixchat.mixed.lab'"
+          "$aapt" dump xmltree build/app/outputs/flutter-apk/app-debug.apk AndroidManifest.xml | grep -F 'FcmPushService'
+          # The synthetic build is never uploaded or published.
   signed-fcm:
     if: github.repository == 'MSMSofts/matrixchat' && github.ref == 'refs/heads/feature/rc3-room-push-integration' && vars.MATRIXCHAT_ENABLE_RC3_SIGNED_FCM == 'true'
     environment: matrixchat-signing-preview
