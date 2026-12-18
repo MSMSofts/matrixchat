@@ -9,6 +9,7 @@ import 'dart:ui';
 
 import 'package:collection/collection.dart';
 import 'package:fluffychat/l10n/l10n.dart';
+import 'package:fluffychat/security/push_account_policy.dart';
 import 'package:fluffychat/utils/client_manager.dart';
 import 'package:fluffychat/utils/push_helper.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
@@ -42,7 +43,7 @@ extension NotificationResponseJson on NotificationResponse {
       actionId: json['actionId'] as String?,
       input: json['input'] as String?,
       payload: json['payload'] as String?,
-      data: json['data'] as Map<String, dynamic>,
+      data: (json['data'] as Map?)?.cast<String, dynamic>(),
     );
   }
 }
@@ -77,48 +78,45 @@ Future<void> notificationTapBackground(
   );
 
   final pushIsolateReceivePort = ReceivePort();
-  IsolateNameServer.registerPortWithName(
+  if (!IsolateNameServer.registerPortWithName(
     pushIsolateReceivePort.sendPort,
     AppConfig.pushIsolatePortName,
-  );
-
-  if (!_vodInitialized) {
-    await vod.init();
-    _vodInitialized = true;
-  }
-  final store = await AppSettings.init();
-
-  final payload = FluffyChatPushPayload.fromString(
-    notificationResponse.payload ?? '',
-  );
-  final clientName = payload.clientName;
-  if (clientName != null &&
-      !(store.getStringList(ClientManager.clientNamespace) ?? []).contains(
-        clientName,
-      )) {
-    pushIsolateReceivePort.sendPort.send('DONE');
-    IsolateNameServer.removePortNameMapping(AppConfig.pushIsolatePortName);
+  )) {
     pushIsolateReceivePort.close();
     return;
   }
-  final client = clientName == null
-      ? (await ClientManager.getClients(store: store, initialize: false)).first
-      : (await ClientManager.createClient(clientName, store));
-  await client.abortSync();
-  await client.init(
-    waitForFirstSync: false,
-    waitUntilLoadCompletedLoaded: false,
-  );
 
-  if (!client.isLogged()) {
-    throw Exception('Notification tab in background but not logged in!');
-  }
+  Client? client;
   try {
+    if (!_vodInitialized) {
+      await vod.init();
+      _vodInitialized = true;
+    }
+    final store = await AppSettings.init();
+    final payload = FluffyChatPushPayload.fromString(
+      notificationResponse.payload ?? '',
+    );
+    final clientName = PushAccountPolicy.resolve(
+      payload.clientName,
+      store.getStringList(ClientManager.clientNamespace) ?? const <String>[],
+    );
+    if (clientName == null) return;
+    client = await ClientManager.createClient(clientName, store);
+    await client.abortSync();
+    await client.init(
+      waitForFirstSync: false,
+      waitUntilLoadCompletedLoaded: false,
+    );
+    if (!client.isLogged()) return;
     await notificationTap(notificationResponse, clients: [client]);
   } finally {
-    await client.dispose(closeDatabase: false);
-    pushIsolateReceivePort.sendPort.send('DONE');
-    IsolateNameServer.removePortNameMapping(AppConfig.pushIsolatePortName);
+    try {
+      await client?.dispose(closeDatabase: false);
+    } finally {
+      pushIsolateReceivePort.sendPort.send('DONE');
+      IsolateNameServer.removePortNameMapping(AppConfig.pushIsolatePortName);
+      pushIsolateReceivePort.close();
+    }
   }
   return;
 }

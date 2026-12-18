@@ -32,6 +32,33 @@ The Android client also permits configuring an independent gateway from
 Settings > Notifications and retrying registration. Pusher acknowledgment
 does not establish that the gateway can deliver to FCM.
 
+## Client registration and troubleshooting
+
+The optional FCM build resolves `fcm_shared_isolate` 4.0.1. On Android, an
+installed UnifiedPush distributor no longer suppresses FCM when the user has
+not registered a UnifiedPush endpoint. If an endpoint was selected, the app
+retries its Matrix pusher for every logged-in account. If the distributor is
+removed, the local UnifiedPush status is cleared and FCM can be used when
+configured. A refreshed FCM token is registered for every logged-in account;
+registration errors do not delete the previous pusher.
+
+The status shown in Settings > Notifications means that the homeserver
+accepted a pusher. It does not prove that the configured Matrix gateway can
+reach Firebase or that Android displayed the notification. Verify the full
+chain on a physical device: selected package ID in `google-services.json`,
+the build's Firebase dependency and receiver, token registration, homeserver
+`/_matrix/client/v3/pushers`, gateway delivery logs, FCM receipt, and a
+generic local alert after the app retrieves the event. Test both a foreground
+and a killed/background process, token rotation, two accounts, and an
+installed but unregistered UnifiedPush distributor. Never paste a token,
+keystore or Firebase server credential into issue logs.
+
+Push payloads with unknown or conflicting account names and malformed event
+IDs are ignored. A missing account name is accepted only when exactly one
+local account exists. Private notifications remain generic; an `event_id_only`
+pusher cannot itself guarantee the gateway will omit sensitive fields, so
+review the gateway's FCM HTTP v1 payload and transport logs as well.
+
 ## Stable preview signing
 
 Use the existing matrixchat-signing-preview protected GitHub environment.
