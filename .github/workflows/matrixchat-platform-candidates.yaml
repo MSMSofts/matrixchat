@@ -1,7 +1,7 @@
 name: MatrixChat Platform Candidates
 on:
   push:
-    branches: [security-hardening]
+    branches: [security-hardening, release-2.11.6-rc.4]
     paths:
       - '.github/workflows/matrixchat-platform-candidates.yaml'
       - 'lib/**'
@@ -42,7 +42,7 @@ concurrency:
 
 jobs:
   preflight:
-    if: github.repository == 'MSMSofts/matrixchat' && github.ref == 'refs/heads/security-hardening'
+    if: github.repository == 'MSMSofts/matrixchat' && (github.ref == 'refs/heads/security-hardening' || github.ref == 'refs/heads/release-2.11.6-rc.4')
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
