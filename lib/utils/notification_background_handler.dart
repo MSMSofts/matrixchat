@@ -44,8 +44,8 @@ extension NotificationResponseJson on NotificationResponse {
       input: json['input'] as String?,
       payload: json['payload'] as String?,
       data:
-          (json['data'] as Map?)?.cast<String, dynamic>() ??
-          <String, dynamic>{},
+          (json['data'] as Map?)?.cast<String, Object?>() ??
+          <String, Object?>{},
     );
   }
 }
