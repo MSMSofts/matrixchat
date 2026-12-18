@@ -126,11 +126,10 @@ hooks:
       source: sqlcipher
 
 flutter_launcher_icons:
-  image_path: assets/logo/img/logo.png
+  image_path: assets/branding/matrixchat-512.png
   android: true
-  adaptive_icon_foreground: assets/logo/img/logo_foreground.png
-  adaptive_icon_background: assets/logo/img/logo_background.png
-  adaptive_icon_monochrome: assets/logo/img/logo_mono.png
+  adaptive_icon_foreground: web/icons/matrixchat-maskable-512.png
+  adaptive_icon_background: "#08162C"
   ios: true
   macos:
     generate: true
@@ -138,9 +137,9 @@ flutter_launcher_icons:
     generate: true
   web:
     generate: true
-    image_path: assets/logo/img/logo_standalone.png
+    image_path: assets/branding/matrixchat-512.png
     background_color: "#FFFFFF"
-    theme_color: "#41a2bc"
+    theme_color: "#08162C"
 
 # Guidelines for adding a dependency override:
 # 1. Don't do it if you can avoid it or fix it upstream in a manageable time

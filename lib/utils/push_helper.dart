@@ -126,9 +126,10 @@ Future<void> _tryPushHelper(
     Logs().w('Push account unknown or ambiguous; delivery ignored.');
     return;
   }
-  final client =
-      clients?.firstWhereOrNull((client) => client.clientName == clientName) ??
-      await ClientManager.createClient(clientName, store);
+  final client = clients == null
+      ? await ClientManager.createClient(clientName, store)
+      : clients.firstWhereOrNull((client) => client.clientName == clientName);
+  if (client == null) return;
 
   lastReceivedPushNotification[client.clientName] = DateTime.now();
 

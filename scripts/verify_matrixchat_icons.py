@@ -33,8 +33,17 @@ def png(data, size):
     require(end and pos == len(data), "PNG termination")
     pixels = zlib.decompress(b"".join(chunks))
     require(len(pixels) == size*(size*3+1), "PNG pixel length")
-    require(all(pixels[i] == 0 for i in range(0,len(pixels),size*3+1)), "Unexpected PNG filter")
-    require(bytes([66,228,206]) in pixels and bytes([242,249,255]) in pixels, "Missing brand colors")
+    decoded = bytearray()
+    for offset in range(0, len(pixels), size*3+1):
+        kind = pixels[offset]
+        require(kind in (0, 1), "Unexpected PNG filter")
+        row = bytearray(pixels[offset+1:offset+1+size*3])
+        if kind == 1:
+            for i in range(3, len(row)):
+                row[i] = (row[i] + row[i-3]) % 256
+        decoded.extend(row)
+    require(len(set(decoded)) > 20, "Missing brand color variation")
+    return bytes(decoded)
 
 def main():
     with tempfile.TemporaryDirectory() as name:
@@ -42,7 +51,7 @@ def main():
         subprocess.run(["node", str(ROOT/"scripts/generate_matrixchat_icons.mjs"), name], check=True)
         for file in generated.glob("*.png"):
             png(file.read_bytes(), int(file.stem.split("-")[-1]))
-        assets = [ROOT/"assets/branding/matrixchat-512.png", *sorted((ROOT/"web/icons").glob("matrixchat-*.png"))]
+        assets = [ROOT/"assets/branding/matrixchat-512.png", *sorted((ROOT/"web/icons").glob("matrixchat-*.png")), *sorted((ROOT/"ios/Runner/Assets.xcassets/MatrixChatLaunch.imageset").glob("matrixchat-*.png"))]
         for platform in ("ios", "macos"):
             catalog = ROOT/platform/"Runner/Assets.xcassets/AppIcon.appiconset"
             for item in json.loads((catalog/"Contents.json").read_text())["images"]:
@@ -51,15 +60,18 @@ def main():
                 require(name == f"matrixchat-{expected}.png", "Wrong catalog reference")
                 assets.append(catalog/name)
         for asset in assets:
-            require(asset.read_bytes() == (generated/asset.name).read_bytes(), "Generated file mismatch: " + str(asset))
-        require((ROOT/"windows/runner/resources/matrixchat.ico").read_bytes() == (generated/"matrixchat.ico").read_bytes(), "ICO mismatch")
-        ico = (generated/"matrixchat.ico").read_bytes()
+            size = int(asset.stem.split("-")[-1])
+            require(png(asset.read_bytes(), size) == png((generated/asset.name).read_bytes(), size), "Generated file mismatch: " + str(asset))
+        android = ROOT/"android/app/src/main/res/drawable-xhdpi/matrixchat_brand_art.png"
+        require(png(android.read_bytes(), 256) == png((generated/"matrixchat-256.png").read_bytes(), 256), "Android artwork mismatch")
+        
+        ico = (ROOT/"windows/runner/resources/matrixchat.ico").read_bytes()
         reserved, kind, count = struct.unpack_from("<HHH", ico)
         require((reserved,kind,count) == (0,1,6), "ICO header")
         for i in range(count):
             width,height,_,_,planes,bits,length,offset = struct.unpack_from("<BBBBHHII",ico,6+i*16)
             require(width==height and planes==1 and offset+length<=len(ico), "ICO directory")
-            png(ico[offset:offset+length],width or 256)
+            require(png(ico[offset:offset+length],width or 256) == png((generated/f"matrixchat-{width or 256}.png").read_bytes(),width or 256), "ICO pixels mismatch")
         manifest = json.loads((ROOT/"web/manifest.json").read_text())
         for item in manifest["icons"]:
             require(item["src"].startswith("icons/matrixchat-") and (ROOT/"web"/item["src"]).is_file(), "PWA icon reference")

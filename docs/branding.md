@@ -3,10 +3,8 @@ SPDX-License-Identifier: AGPL-3.0-or-later -->
 
 # MatrixChat visual identity
 
-Original geometric chat bubble and M mark. Navy #10243A, teal #42E4CE, ice white #F2F9FF. Canonical editable SVG: assets/branding/matrixchat.svg. Generate RGB PNG and multi-resolution ICO locally with node scripts/generate_matrixchat_icons.mjs. No remote assets or fonts.
+The new cyan/blue chat bubble, shield, lock and connected-node artwork is the approved design direction. The RGB raster master is `assets/branding/matrixchat-512.png`. The simplified vector variant is reserved for monochrome notification and themed icon surfaces; upstream illustrations and attribution remain unchanged.
 
-Android launcher uses separate vector/adaptive/monochrome assets; web PWA and favicon, Windows executable/installer and macOS asset catalog point to new files. Upstream artwork and its attribution are retained. The iOS catalog also uses the new RGB icon in every required resolution. The intro screen and Android legacy launch background now use the MatrixChat mark. Android notification glyphs and the iOS launch screen now reference the same MatrixChat mark. Other upstream illustrations remain separate migration work. Do not overwrite or relicense upstream assets. The release tag RC.2 points to the earlier pre-branding source; new branding requires a new candidate build and version.
+Generate assets with `node scripts/generate_matrixchat_icons.mjs <output-directory>` and verify committed assets with `python3 scripts/verify_matrixchat_icons.py`. The generator is offline and dependency-free. The 1024px Apple app icon is resampled from the 512px master; separate maskable web icons preserve padding for OS masks.
 
-Visual choice is provisional until maintainer review. No claims of trademark clearance.
-
-Linux portable builds now include the brand PNG in their bundle data directory and use it as the GTK window icon. The installed desktop integration and native storage identifiers are not automatically migrated.
+Android legacy/adaptive launcher and splash, iOS and macOS app icons, iOS launch image, Windows ICO, Linux window and Snap desktop icons, web/PWA, introduction and About share the same brand. Notification artwork is deliberately monochrome. No security or trademark certification is implied by the new design. Release binaries require new build and verification.

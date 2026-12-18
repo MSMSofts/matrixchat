@@ -7,6 +7,8 @@ SPDX-License-Identifier: AGPL-3.0-or-later
 
 # MatrixChat
 
+![MatrixChat app icon](assets/branding/matrixchat-512.png)
+
 **An independent, open-source Matrix client focused on security, privacy, performance, and advanced cross-platform communication.**
 
 MatrixChat is a Flutter-based messaging client built on the open [Matrix protocol](https://matrix.org/). Its goal is to advance the client experience while maintaining compatibility with the Matrix ecosystem and supporting user choice of homeserver.

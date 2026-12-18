@@ -33,7 +33,7 @@ else
     --config android/app/google-services.json --application-id "$application_id"
 fi
 
-flutter pub add fcm_shared_isolate:4.0.0
+flutter pub add fcm_shared_isolate:4.0.1
 flutter pub get
 
 if [[ "${1:-}" == "--analysis-only" ]]; then

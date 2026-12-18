@@ -171,7 +171,8 @@ class SettingsNotificationsView extends StatelessWidget {
                     ),
                   ],
                   if (PlatformInfos.isMobile &&
-                      pushService?.firebaseEnabled != true)
+                      pushService?.firebaseEnabled != true &&
+                      !AppSettings.unifiedPushRegistered.value)
                     ListTile(
                       title: Text(L10n.of(context).buildDoesNotSupportFirebase),
                       leading: Icon(

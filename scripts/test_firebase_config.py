@@ -17,7 +17,7 @@ class FirebaseConfigTests(unittest.TestCase):
                 "client": [{
                     "client_info": {
                         "android_client_info": {"package_name": "com.test.app"},
-                        "mobilesdk_app_id": "test"
+                        "mobilesdk_app_id": "1:1:android:abcdef"
                     },
                     "api_key": [{"current_key": "test"}]
                 }]
@@ -32,6 +32,17 @@ class FirebaseConfigTests(unittest.TestCase):
                 )
                 self.assertEqual(result.returncode, expected)
                 self.assertNotIn("current_key", result.stdout + result.stderr)
+
+            data["client"][0]["client_info"]["mobilesdk_app_id"] = (
+                "1:2:android:abcdef"
+            )
+            path.write_text(json.dumps(data))
+            result = subprocess.run(
+                [sys.executable, str(tool), "--config", str(path),
+                 "--application-id", "com.test.app"],
+                capture_output=True, text=True, check=False,
+            )
+            self.assertEqual(result.returncode, 1)
 
 
 if __name__ == "__main__":

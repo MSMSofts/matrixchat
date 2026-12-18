@@ -5,6 +5,7 @@
 import argparse
 import json
 from pathlib import Path
+import re
 
 
 def main():
@@ -25,8 +26,10 @@ def main():
         if len(clients) != 1:
             raise ValueError("expected exactly one matching Android Firebase client")
         client = clients[0]
-        if not client["client_info"].get("mobilesdk_app_id"):
-            raise ValueError("Firebase Android app ID missing")
+        app_id = client["client_info"].get("mobilesdk_app_id")
+        match = re.fullmatch(r"1:([0-9]+):android:[0-9a-fA-F]+", app_id or "")
+        if match is None or match.group(1) != str(project["project_number"]):
+            raise ValueError("Firebase Android app belongs to another project")
         if not any(key.get("current_key") for key in client.get("api_key", [])):
             raise ValueError("Firebase Android API key missing")
     except (OSError, KeyError, TypeError, ValueError, AttributeError):
